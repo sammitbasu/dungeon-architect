@@ -1,4 +1,4 @@
-// Character models: public/models/<hero>.glb (CC0, credited in CREDITS.md). Each is optional;
+// Character models: public/models/<hero>.glb (Quaternius via Poly Pizza, credited in CREDITS.md). Each is optional;
 // a missing file means the hero falls back to the primitive model in scene.js.
 
 import * as THREE from 'three';
@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 const loaded = {};
-const HERO_HEIGHT = 1.0; // world units (a tile is 1)
+const HERO_HEIGHT = 1.4; // world units (a tile is 1)
 
 export async function loadModels(types) {
   const loader = new GLTFLoader();

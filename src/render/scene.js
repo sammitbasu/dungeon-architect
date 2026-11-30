@@ -358,7 +358,7 @@ export function createView(canvas) {
   }
 
   window.addEventListener('resize', resize);
-  return { loadLevel, sync, render, pickTile, setHover, setZoom, arrowVolley, burst, toScreen, resize };
+  return { loadLevel, sync, render, pickTile, setHover, setZoom, arrowVolley, burst, toScreen, resize, scene };
 }
 
 // ---- Mesh builders (placeholder art) ----

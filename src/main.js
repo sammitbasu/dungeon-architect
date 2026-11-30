@@ -35,13 +35,14 @@ function toggleFullscreen() {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   else enterFullscreen();
 }
-let firstInteraction = true;
+// Ask for fullscreen on the first real click or key press. If the browser refuses
+// (e.g. the event wasn't a user gesture), try again on the next one.
+let fullscreenAsked = false;
 function onInteract() {
   unlockAudio();
-  if (firstInteraction) {
-    firstInteraction = false;
-    enterFullscreen();
-  }
+  if (fullscreenAsked || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+  fullscreenAsked = true;
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => (fullscreenAsked = false));
 }
 document.addEventListener('fullscreenchange', () => setTimeout(() => view.resize(), 50));
 
