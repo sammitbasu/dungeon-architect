@@ -1,0 +1,19 @@
+# Local tooling config (machine-specific, never committed)
+.mcp.json
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+
+# Blender autosaves and backups
+*.blend1
+*.blend2
+*.blend@
+__pycache__/
+*.pyc
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
