@@ -1,80 +1,196 @@
 import './style.css';
-import { createSim } from './core/sim.js';
-import { TRAPS, HEROES } from './core/defs.js';
-import { LEVELS } from './data/levels.js';
+import { createSim, arrowLine } from './core/sim.js';
+import { TRAPS, HEROES, HERO_ORDER } from './core/defs.js';
+import { DIRS, isFloor } from './core/grid.js';
+import { LEVELS, ENDLESS_LEVEL } from './data/levels.js';
 import { createView } from './render/scene.js';
+import { loadModels } from './render/models.js';
 import { createHud } from './ui/hud.js';
-import { sfx, playMusic, unlockAudio } from './audio.js';
-import { arrowLine } from './core/sim.js';
+import { createScreens } from './ui/screens.js';
+import { createEditor } from './ui/editor.js';
+import { sfx, playMusic, unlockAudio, setMusicVolume } from './audio.js';
+import { saveLocalBest } from './net/leaderboard.js';
 
 const canvas = document.querySelector('#game');
 const view = createView(canvas);
 
-let levelIndex = 0;
-let sim = null;
-let selected = null;
-let hoverTile = null;
-let paused = true; // true while a card is up
+// ---- Game state ----
+const game = {
+  mode: null, // 'campaign' | 'endless' | 'custom'
+  levelIndex: 0,
+  level: null,
+  sim: null,
+  selected: null,
+  hoverTile: null,
+  paused: true,
+  campaignScore: 0,
+};
 
+// ---- Fullscreen ----
+function enterFullscreen() {
+  const el = document.documentElement;
+  if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+}
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else enterFullscreen();
+}
+let firstInteraction = true;
+function onInteract() {
+  unlockAudio();
+  if (firstInteraction) {
+    firstInteraction = false;
+    enterFullscreen();
+  }
+}
+document.addEventListener('fullscreenchange', () => setTimeout(() => view.resize(), 50));
+
+// ---- UI ----
 const hud = createHud(document.querySelector('#hud'), {
   select(type) {
-    if (!sim || sim.phase !== 'build') return;
-    selected = selected === type ? null : type;
-    hud.showInfo(selected);
+    if (!game.sim || game.sim.phase !== 'build') return;
+    game.selected = game.selected === type ? null : type;
+    hud.showInfo(game.selected);
     refreshHover();
   },
-  selected: () => selected,
+  selected: () => game.selected,
   openGates,
   toScreen: (x, y, h) => view.toScreen(x, y, h),
+  toggleFullscreen,
+  pause,
 });
 
-function startLevel(i) {
-  levelIndex = i;
-  sim = createSim(LEVELS[i]);
-  selected = sim.level.traps[0];
-  view.loadLevel(sim);
-  hud.showInfo(selected);
+const screens = createScreens(document.querySelector('#screens'), {
+  onInteract,
+  toMenu,
+  toggleFullscreen,
+  onMusicVolume: setMusicVolume,
+});
+
+const editor = createEditor(document.querySelector('#editor'), {
+  onPlay: (level) => startLevel('custom', level),
+  onBack: toMenu,
+  onInteract,
+});
+
+// ---- Flow ----
+function showBackdrop() {
+  game.sim = createSim(ENDLESS_LEVEL);
+  game.mode = null;
+  view.loadLevel(game.sim);
+  hud.show(false);
+}
+
+function toMenu() {
+  game.paused = true;
+  editor.close();
+  if (game.mode) showBackdrop();
+  hud.show(false);
+  hud.clearFloaters();
+  playMusic('music-menu');
+  screens.mainMenu((where) => {
+    if (where === 'campaign') {
+      game.campaignScore = 0;
+      startLevel('campaign', 0);
+    } else if (where === 'endless') startLevel('endless', ENDLESS_LEVEL);
+    else if (where === 'custom') {
+      screens.close();
+      editor.open();
+    } else if (where === 'leaderboard') screens.leaderboard('endless');
+    else if (where === 'settings') screens.settings(toMenu);
+  });
+}
+
+// startLevel('campaign', index) | ('endless', level) | ('custom', level)
+function startLevel(mode, arg) {
+  game.mode = mode;
+  if (mode === 'campaign') {
+    game.levelIndex = arg;
+    game.level = LEVELS[arg];
+  } else {
+    game.level = arg;
+  }
+  game.sim = createSim(game.level);
+  game.selected = game.level.traps[0];
+  view.loadLevel(game.sim);
+  hud.clearFloaters();
+  hud.showInfo(game.selected);
+  hud.show(true);
   playMusic('music-build');
-  const lvl = LEVELS[i];
-  paused = true;
-  hud.showCard(
-    `<p class="eyebrow">Level ${i + 1} of ${LEVELS.length}</p>
-     <h2>${lvl.name}</h2>
-     <p>${lvl.intro}</p>
-     <p class="muted">${lvl.waves.length} waves · starting gold ${lvl.gold}</p>`,
-    [{ label: 'Start building', primary: true, onClick: () => (paused = false) }]
+  game.paused = true;
+  const lvl = game.level;
+  const eyebrow =
+    mode === 'campaign' ? `Level ${arg + 1} of ${LEVELS.length}` : mode === 'endless' ? 'Endless' : 'Custom Dungeon';
+  const meta =
+    mode === 'endless'
+      ? `Endless waves · starting gold ${lvl.gold}`
+      : `${lvl.waves.length} waves · starting gold ${lvl.gold} · raiders: ${[...new Set(lvl.waves.flat())].map((h) => HEROES[h].name).join(', ')}`;
+  screens.showCard(
+    `<p class="eyebrow">${eyebrow}</p>
+     <h2>${escapeHtml(lvl.name)}</h2>
+     <p>${escapeHtml(lvl.intro)}</p>
+     <p class="muted">${meta}</p>`,
+    [{ label: 'Start building', primary: true, onClick: () => (game.paused = false) }]
   );
 }
 
 function openGates() {
-  if (!sim || paused || !sim.startRaid()) return;
-  selected = null;
+  const sim = game.sim;
+  if (!sim || game.paused || !sim.startRaid()) return;
+  game.selected = null;
   hud.showInfo(null);
   refreshHover();
   sfx('gates');
   playMusic('music-raid');
 }
 
+function pause() {
+  if (!game.mode || screens.isOpen()) return;
+  game.paused = true;
+  const resume = () => (game.paused = false);
+  screens.showCard(`<p class="eyebrow">Paused</p><h2>${escapeHtml(game.level.name)}</h2>`, [
+    { label: 'Resume', primary: true, onClick: resume },
+    { label: 'Restart level', onClick: () => restart() },
+    { label: 'Settings', onClick: () => screens.settings(pause) },
+    { label: 'Quit to menu', onClick: toMenu },
+  ]);
+}
+
+function restart() {
+  if (game.mode === 'campaign') {
+    game.campaignScore = Math.max(0, game.campaignScore - 150);
+    startLevel('campaign', game.levelIndex);
+  } else startLevel(game.mode, game.level);
+}
+
+function currentScore() {
+  const sim = game.sim;
+  if (game.mode === 'campaign') return game.campaignScore;
+  if (game.mode === 'endless') return sim.kills * 100 + sim.waveIndex * 250;
+  return null;
+}
+
 // ---- Input ----
 canvas.addEventListener('pointermove', (e) => {
-  hoverTile = view.pickTile(e.clientX, e.clientY);
+  game.hoverTile = view.pickTile(e.clientX, e.clientY);
   refreshHover();
 });
 canvas.addEventListener('pointerleave', () => {
-  hoverTile = null;
+  game.hoverTile = null;
   refreshHover();
 });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
-  unlockAudio();
-  if (!sim || paused) return;
+  onInteract();
+  const sim = game.sim;
+  if (!sim || game.paused || !game.mode) return;
   const t = view.pickTile(e.clientX, e.clientY);
   if (!t) return;
   if (e.button === 2) {
     if (sim.sell(t.x, t.y)) sfx('sell');
   } else if (e.button === 0) {
     if (sim.phase === 'build') {
-      if (selected && sim.place(selected, t.x, t.y)) sfx('place');
+      if (game.selected && sim.place(game.selected, t.x, t.y)) sfx('place');
       else sfx('deny', 0.4);
     } else if (sim.phase === 'raid') {
       sim.fire(t.x, t.y);
@@ -82,47 +198,74 @@ canvas.addEventListener('pointerdown', (e) => {
   }
   refreshHover();
 });
-canvas.addEventListener('wheel', (e) => {
-  e.preventDefault();
-  view.setZoom(e.deltaY);
-}, { passive: false });
+canvas.addEventListener(
+  'wheel',
+  (e) => {
+    e.preventDefault();
+    view.setZoom(e.deltaY);
+  },
+  { passive: false }
+);
 
 window.addEventListener('keydown', (e) => {
-  unlockAudio();
-  if (hud.cardOpen()) return;
+  onInteract();
+  if (e.target.matches?.('input, textarea, select')) return;
+  if (e.key === 'f' || e.key === 'F') {
+    toggleFullscreen();
+    return;
+  }
+  if (!game.mode || !document.querySelector('#editor').classList.contains('hidden')) return;
+  if (e.key === 'Escape') {
+    if (screens.isOpen()) return;
+    if (game.selected) {
+      game.selected = null;
+      hud.showInfo(null);
+      refreshHover();
+    } else pause();
+    return;
+  }
+  if (screens.isOpen() || game.paused) return;
   if (e.code === 'Space') {
     e.preventDefault();
     openGates();
-  } else if (e.key >= '1' && e.key <= '4') {
-    const type = ['spike', 'slime', 'arrow', 'pit'][Number(e.key) - 1];
-    if (sim.level.traps.includes(type)) {
-      selected = type;
-      hud.showInfo(selected);
+  } else if (e.key >= '1' && e.key <= '6') {
+    const type = hud.trapForKey(Number(e.key));
+    if (type) {
+      game.selected = type;
+      hud.showInfo(type);
       refreshHover();
     }
-  } else if (e.key === 'Escape') {
-    selected = null;
-    hud.showInfo(null);
-    refreshHover();
   }
 });
 
+function neighbours5(x, y) {
+  return [{ x, y }, ...DIRS.map((d) => ({ x: x + d.x, y: y + d.y }))].filter((t) => isFloor(game.sim.grid, t.x, t.y));
+}
+
+function previewFor(type, x, y) {
+  if (type === 'arrow') return arrowLine(game.sim.grid, x, y, TRAPS.arrow.range);
+  if (type === 'blade') return neighbours5(x, y);
+  return null;
+}
+
 function refreshHover() {
-  if (!sim || !hoverTile) return view.setHover(null);
-  const { x, y } = hoverTile;
+  const sim = game.sim;
+  const tile = game.hoverTile;
+  if (!sim || !tile || !game.mode) return view.setHover(null);
+  const { x, y } = tile;
   const trap = sim.trapAt(x, y);
   if (sim.phase === 'build') {
-    if (selected) {
-      const ok = sim.canPlace(selected, x, y);
-      const line = selected === 'arrow' && ok ? arrowLine(sim.grid, x, y, TRAPS.arrow.range) : null;
-      view.setHover(hoverTile, ok, line);
+    if (game.selected) {
+      const ok = sim.canPlace(game.selected, x, y);
+      view.setHover(tile, ok, ok ? previewFor(game.selected, x, y) : null);
     } else {
-      view.setHover(hoverTile, !!trap, trap?.line);
+      view.setHover(tile, !!trap, trap ? previewFor(trap.type, x, y) : null);
     }
-    canvas.style.cursor = selected ? 'crosshair' : 'default';
+    canvas.style.cursor = game.selected ? 'crosshair' : 'default';
   } else if (sim.phase === 'raid') {
-    const ready = trap && TRAPS[trap.type].mode === 'active' && trap.cd <= 0;
-    view.setHover(trap && TRAPS[trap.type].mode === 'active' ? hoverTile : null, ready, ready ? trap.line : null);
+    const active = trap && TRAPS[trap.type].mode === 'active';
+    const ready = active && trap.cd <= 0;
+    view.setHover(active ? tile : null, ready, ready ? previewFor(trap.type, x, y) : null);
     canvas.style.cursor = ready ? 'pointer' : 'default';
   } else {
     view.setHover(null);
@@ -131,11 +274,13 @@ function refreshHover() {
 
 // ---- Events from the sim ----
 function handleEvents() {
+  const sim = game.sim;
   for (const e of sim.events) {
     switch (e.type) {
       case 'fire':
         sfx(e.trap.type);
         if (e.trap.type === 'arrow') view.arrowVolley(e.trap);
+        if (e.trap.type === 'blade') view.burst(e.trap.x, e.trap.y, 0xc8d0da, 10);
         break;
       case 'hit':
         sfx('hit', 0.5);
@@ -147,6 +292,10 @@ function handleEvents() {
         hud.float('!', e.hero.x, e.hero.y, 'learn', 1.4, 1.5);
         hud.float(`${HEROES[e.hero.type].name} remembers the ${TRAPS[e.trap.type].name.toLowerCase()}`, e.trap.x, e.trap.y, 'note', 2.4, 1.1);
         break;
+      case 'decoy':
+        sfx('decoy');
+        hud.float('Ooh, treasure!', e.trap.x, e.trap.y, 'note', 1.6, 1.2);
+        break;
       case 'disarm':
         sfx('disarm');
         hud.float('Disarmed!', e.trap.x, e.trap.y, 'note', 2);
@@ -154,49 +303,98 @@ function handleEvents() {
         break;
       case 'death':
         sfx('death');
+        if (game.mode === 'campaign') game.campaignScore += 100;
         hud.float(`+${e.loot}g`, e.hero.x, e.hero.y, 'gold', 1.6);
         view.burst(e.hero.x, e.hero.y, 0xffc247, 16);
         break;
       case 'waveClear':
         playMusic('music-build');
-        hud.toast(`Wave cleared. Spend your loot — the next heroes remember what hurt them.`);
-        selected = sim.level.traps.find((t) => sim.gold >= TRAPS[t].cost) || null;
-        hud.showInfo(selected);
+        hud.toast(
+          game.mode === 'endless'
+            ? `Wave ${e.wave} survived. Next wave is bigger.`
+            : 'Wave cleared. Spend your loot. The next heroes remember what hurt them.'
+        );
+        game.selected = sim.level.traps.find((t) => sim.gold >= TRAPS[t].cost) || null;
+        hud.showInfo(game.selected);
         break;
       case 'lose':
         sfx('lose');
-        setTimeout(() => {
-          paused = true;
-          hud.showCard(
-            `<p class="eyebrow">The treasure is gone</p>
-             <h2>A hero got through.</h2>
-             <p>They walked out with your gold. Rebuild and try again.</p>`,
-            [{ label: 'Retry level', primary: true, onClick: () => startLevel(levelIndex) }]
-          );
-        }, 700);
+        setTimeout(onLose, 700);
         break;
       case 'win':
         sfx('win');
-        setTimeout(() => {
-          paused = true;
-          const last = levelIndex === LEVELS.length - 1;
-          hud.showCard(
-            last
-              ? `<p class="eyebrow">Every hero has fallen</p>
-                 <h2>You are the dungeon.</h2>
-                 <p>That's the end of this build. More levels, the Mage, the Cleric and the Chosen One are on the way.</p>`
-              : `<p class="eyebrow">Level cleared</p>
-                 <h2>No one gets the gold.</h2>
-                 <p>The guild is sending more.</p>`,
-            last
-              ? [{ label: 'Play again', primary: true, onClick: () => startLevel(0) }]
-              : [{ label: 'Next level', primary: true, onClick: () => startLevel(levelIndex + 1) }]
-          );
-        }, 900);
+        if (game.mode === 'campaign') game.campaignScore += sim.gold;
+        setTimeout(onWin, 900);
         break;
     }
   }
   sim.events.length = 0;
+}
+
+async function onLose() {
+  game.paused = true;
+  const sim = game.sim;
+  if (game.mode === 'endless') {
+    const score = currentScore();
+    saveLocalBest('endless', score);
+    await screens.submitFlow({
+      mode: 'endless',
+      score,
+      waves: sim.waveIndex,
+      title: `Fell on wave ${sim.waveIndex + 1}`,
+      text: `You held for ${sim.waveIndex} wave${sim.waveIndex === 1 ? '' : 's'} and stopped ${sim.kills} hero${sim.kills === 1 ? '' : 'es'}.`,
+    });
+    toMenu();
+    return;
+  }
+  const actions =
+    game.mode === 'campaign'
+      ? [
+          { label: 'Retry level (−150)', primary: true, onClick: restart },
+          { label: 'Quit to menu', onClick: toMenu },
+        ]
+      : [
+          { label: 'Retry', primary: true, onClick: restart },
+          { label: 'Edit dungeon', onClick: () => editor.open() },
+          { label: 'Menu', onClick: toMenu },
+        ];
+  screens.showCard(
+    `<p class="eyebrow">The treasure is gone</p>
+     <h2>A hero got through.</h2>
+     <p>They walked out with your gold. Rebuild and try again.</p>`,
+    actions
+  );
+}
+
+async function onWin() {
+  game.paused = true;
+  if (game.mode === 'custom') {
+    screens.showCard(`<p class="eyebrow">Custom Dungeon</p><h2>No one gets the gold.</h2><p>Your dungeon held.</p>`, [
+      { label: 'Play again', primary: true, onClick: restart },
+      { label: 'Edit dungeon', onClick: () => editor.open() },
+      { label: 'Menu', onClick: toMenu },
+    ]);
+    return;
+  }
+  const last = game.levelIndex === LEVELS.length - 1;
+  if (!last) {
+    screens.showCard(
+      `<p class="eyebrow">Level cleared · score ${game.campaignScore.toLocaleString()}</p>
+       <h2>No one gets the gold.</h2>
+       <p>Gold you didn't spend counts toward your score. The guild is sending more.</p>`,
+      [{ label: 'Next level', primary: true, onClick: () => startLevel('campaign', game.levelIndex + 1) }]
+    );
+    return;
+  }
+  saveLocalBest('campaign', game.campaignScore);
+  await screens.submitFlow({
+    mode: 'campaign',
+    score: game.campaignScore,
+    waves: LEVELS.reduce((n, l) => n + l.waves.length, 0),
+    title: 'Campaign complete. You are the dungeon.',
+    text: 'Every hero has fallen. Put your dungeon on the board.',
+  });
+  toMenu();
 }
 
 // ---- Loop ----
@@ -204,39 +402,44 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  const sim = game.sim;
   if (sim) {
-    if (!paused) sim.update(dt);
-    handleEvents();
+    if (!game.paused && game.mode) sim.update(dt);
+    if (game.mode) handleEvents();
+    else sim.events.length = 0;
     view.sync(sim, dt);
-    hud.update(sim, levelIndex, LEVELS.length, selected);
-    if (sim.phase === 'raid') refreshHover();
+    if (game.mode) {
+      const label = game.mode === 'campaign' ? `Level ${game.levelIndex + 1}/${LEVELS.length}` : game.mode === 'endless' ? 'Endless' : 'Custom';
+      hud.update(sim, { label, selected: game.selected, score: currentScore() });
+      if (sim.phase === 'raid') refreshHover();
+    }
   }
   view.render();
   requestAnimationFrame(frame);
 }
 
-// Title card
-sim = createSim(LEVELS[0]);
-view.loadLevel(sim);
-hud.showCard(
-  `<p class="eyebrow">Pixel Forge MEGA Jam · Roles Reversed</p>
-   <h1>Dungeon<br/>Architect</h1>
-   <p class="lede">You're not the hero clearing the dungeon.<br/>You're the dungeon clearing the hero.</p>
-   <ul class="howto">
-     <li><strong>Build:</strong> pick a trap, click a tile. Right-click sells.</li>
-     <li><strong>Raid:</strong> click glowing traps to fire them at the right moment.</li>
-     <li><strong>Learn:</strong> heroes remember what hurt them. Keep moving your traps.</li>
-   </ul>`,
-  [{ label: 'Defend the treasure', primary: true, onClick: () => { unlockAudio(); startLevel(0); } }]
-);
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+// ---- Boot ----
+showBackdrop();
+toMenu();
 requestAnimationFrame(frame);
+loadModels(HERO_ORDER).then((types) => {
+  if (types.length) console.info(`Loaded character models: ${types.join(', ')}`);
+});
 
 // Dev-only handle for playtesting from the console.
 if (import.meta.env.DEV) {
   window.__game = {
-    get sim() { return sim; },
+    game,
+    get sim() {
+      return game.sim;
+    },
     view,
     startLevel,
+    toMenu,
     tileToScreen: (x, y, h = 0) => view.toScreen(x, y, h),
   };
 }

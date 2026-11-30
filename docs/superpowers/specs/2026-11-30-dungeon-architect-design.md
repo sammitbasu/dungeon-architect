@@ -85,3 +85,43 @@ learning memory, 3 levels, win/lose/retry, HUD. Placeholder art. Content comes n
 ## Left to the builder
 
 Exact numbers (HP, damage, cooldowns, prices), level layouts, UI styling, camera tuning.
+
+---
+
+# v2 additions (2026-11-30)
+
+Decided with the user: online global leaderboard, free human-made (CC0) character models from
+Poly Pizza credited on the itch page, a Custom mode where the player picks the raiders, music files
+supplied by a musician ("21st dragon").
+
+## Fullscreen and menus
+- Browsers only allow fullscreen after a click or key press, so the title button enters fullscreen.
+  F toggles it, and the top bar has a fullscreen button.
+- Main menu: Campaign · Endless · Custom Dungeon · Leaderboard · Settings (music/SFX volume).
+
+## Refined content
+- **Mage**: low HP and fast. Slime doesn't affect them, and they float over an open trapdoor.
+- **Cleric**: medium HP and slow. Heals other heroes within 3 tiles.
+- **Blade** (active): hits the tile and its 4 neighbours. Medium cooldown.
+- **Decoy chest** (passive): heroes who don't remember it detour to loot it first, lose time there, and
+  learn it. It's an easy way to set up a kill zone.
+
+## Modes and score
+- **Campaign**: the handcrafted levels. Score = 100 per hero killed + gold left when each level is cleared,
+  −150 per retry. Submitted to the leaderboard when the campaign is finished.
+- **Endless**: one fixed arena, waves that never stop. Each wave adds heroes and scales their HP. Score = 100 per kill +
+  250 per wave survived. Submitted on loss.
+- **Custom Dungeon**: a map editor (paint wall/floor, place entrance and treasure, three sizes) plus options
+  for starting gold, allowed traps and the hero lineup of each wave. Maps are saved in the browser and
+  shared as a copy-paste code. Custom games don't count for the leaderboard (maps aren't comparable).
+
+## Leaderboard
+- Supabase project `dungeon-architect`, table `scores(name, mode, score, waves, created_at)`. The browser
+  reads and inserts with the publishable key. Row-level security allows only inserts that pass checks, plus
+  public reads. There's no anti-cheat beyond range checks, which is acceptable for a jam.
+- The game still works offline: on failure it shows "leaderboard offline" and keeps a local best.
+
+## Characters
+- GLB files in `public/models/` (knight, rogue, mage, cleric). They're animated with
+  AnimationMixer, matching clip names loosely (idle / walk|run / death). If a file is missing, the
+  game falls back to the primitive model.

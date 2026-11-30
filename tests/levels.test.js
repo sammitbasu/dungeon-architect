@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { LEVELS } from '../src/data/levels.js';
+import { LEVELS, ENDLESS_LEVEL } from '../src/data/levels.js';
 import { parseMap } from '../src/core/grid.js';
 import { findPath } from '../src/core/pathfind.js';
 
 describe('levels', () => {
-  for (const [i, L] of LEVELS.entries()) {
+  for (const [i, L] of [...LEVELS, ENDLESS_LEVEL].entries()) {
     it(`${L.name}: treasure is reachable`, () => {
       const g = parseMap(L.map);
       expect(findPath(g, g.start, g.treasure)).not.toBeNull();

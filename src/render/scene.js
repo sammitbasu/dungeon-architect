@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { TRAPS, HEROES } from '../core/defs.js';
+import { cloneHero } from './models.js';
 import { isFloor, isWall, DIRS } from '../core/grid.js';
 
 const COLORS = {
@@ -268,7 +269,7 @@ export function createView(canvas) {
       torch.userData.light.intensity = 5 + Math.sin(t * 13 + i * 2.1) * 0.8 + Math.sin(t * 7.3 + i) * 0.6;
       torch.userData.flame.scale.y = 1 + Math.sin(t * 17 + i) * 0.15;
     }
-    if (chest) chest.userData.light.intensity = 6 + Math.sin(t * 2) * 1.2;
+    if (chest && chest.userData.light.isLight) chest.userData.light.intensity = 6 + Math.sin(t * 2) * 1.2;
 
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i];
@@ -385,10 +386,11 @@ function makeTorch() {
   return g;
 }
 
-function makeChest() {
+function makeChest(withLight = true) {
   const g = new THREE.Group();
   const wood = new THREE.MeshStandardMaterial({ color: 0x6b3f1f, roughness: 0.8 });
   const gold = new THREE.MeshStandardMaterial({ color: 0xffc247, metalness: 0.8, roughness: 0.3, emissive: 0x6b4a00 });
+  const light = withLight ? new THREE.PointLight(0xffc247, 6, 4, 2) : new THREE.Object3D();
   const base = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.32, 0.4), wood);
   base.position.y = 0.16;
   const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.6, 12, 1, false, 0, Math.PI), wood);
@@ -399,11 +401,10 @@ function makeChest() {
   band.position.y = 0.24;
   const coins = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.32, 0.08, 10), gold);
   coins.position.set(0, 0.04, 0.32);
-  const light = new THREE.PointLight(0xffc247, 6, 4, 2);
   light.position.y = 0.8;
   [base, lid, band, coins].forEach((m) => (m.castShadow = true));
   g.add(base, lid, band, coins, light);
-  g.userData = { light };
+  g.userData = { light, gold };
   return g;
 }
 
@@ -486,6 +487,55 @@ function makeTrap(trap, grid) {
     };
   }
 
+  if (trap.type === 'blade') {
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.12, 10), dark);
+    hub.position.y = 0.06;
+    const spinner = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.03, 0.12), metal);
+      arm.rotation.y = (i * Math.PI) / 3;
+      arm.castShadow = true;
+      spinner.add(arm);
+    }
+    spinner.position.y = 0.2;
+    const reach = new THREE.Mesh(
+      new THREE.RingGeometry(1.35, 1.45, 32),
+      new THREE.MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: 0, side: THREE.DoubleSide })
+    );
+    reach.rotation.x = -Math.PI / 2;
+    reach.position.y = 0.03;
+    const gem = readyGem();
+    gem.position.y = 0.75;
+    g.add(hub, spinner, reach, gem);
+    let speed = 0;
+    return {
+      group: g,
+      update(tr, sim, t) {
+        const firing = sim.phase === 'raid' && tr.cd > TRAPS.blade.cooldown - 0.6;
+        speed += ((firing ? 28 : 0.6) - speed) * 0.2;
+        spinner.rotation.y += speed * 0.016;
+        reach.material.opacity = firing ? 0.5 : 0;
+        gem.visible = sim.phase === 'raid' && tr.cd <= 0;
+        gem.rotation.y = t * 2;
+        gem.position.y = 0.75 + Math.sin(t * 4) * 0.05;
+      },
+    };
+  }
+
+  if (trap.type === 'decoy') {
+    const fake = makeChest(false);
+    fake.scale.setScalar(0.75);
+    g.add(fake);
+    return {
+      group: g,
+      update(tr, sim, t) {
+        const learned = sim.memory.has(tr.id);
+        fake.position.y = learned ? 0 : Math.abs(Math.sin(t * 2.4)) * 0.04;
+        fake.userData.gold.emissiveIntensity = learned ? 0 : 0.6 + Math.sin(t * 3) * 0.3;
+      },
+    };
+  }
+
   // pit
   const hole = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.02, 0.86), new THREE.MeshBasicMaterial({ color: 0x000000 }));
   hole.position.y = 0.005;
@@ -526,34 +576,18 @@ function makeTrap(trap, grid) {
 function makeHero(h) {
   const def = HEROES[h.type];
   const g = new THREE.Group();
-  const body = new THREE.Group();
-  const cloth = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.6, emissive: 0x000000 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0xe0b48a, roughness: 0.8 });
-  const steel = new THREE.MeshStandardMaterial({ color: 0xc8d0da, metalness: 0.8, roughness: 0.3 });
+  const model = cloneHero(h.type);
+  const body = model ? model.root : primitiveHero(h.type, def);
+  const flashMats = model ? model.materials : body.userData.flashMats;
 
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.25, 4, 8), cloth);
-  torso.position.y = 0.38;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), skin);
-  head.position.y = 0.72;
-  body.add(torso, head);
-
-  if (h.type === 'knight') {
-    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 8, 0, Math.PI * 2, 0, Math.PI / 1.8), steel);
-    helm.position.y = 0.73;
-    const sword = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.03), steel);
-    sword.position.set(0.24, 0.45, 0.05);
-    const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 12), steel);
-    shield.rotation.z = Math.PI / 2;
-    shield.position.set(-0.2, 0.4, 0.04);
-    body.add(helm, sword, shield);
-  } else {
-    const hood = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.3, 10), cloth);
-    hood.position.y = 0.82;
-    const dagger = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.22, 0.02), steel);
-    dagger.position.set(0.22, 0.36, 0.08);
-    body.add(hood, dagger);
+  let walkAction = null;
+  if (model) {
+    const clip = model.clips.walk || model.clips.idle;
+    if (clip) {
+      walkAction = model.mixer.clipAction(clip);
+      walkAction.play();
+    }
   }
-  body.traverse((o) => (o.castShadow = true));
 
   // HP bar, billboarded
   const bar = new THREE.Group();
@@ -565,18 +599,27 @@ function makeHero(h) {
   bar.add(back, fill);
   bar.position.y = 1.45;
 
-  body.scale.setScalar(1.35);
-  g.add(body, bar);
+  // Class ring under the feet so heroes read at a glance
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.28, 0.34, 24),
+    new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.8 })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.02;
+
+  g.add(body, bar, ring);
   g.position.set(h.x, 0, h.y);
   let deadT = 0;
   let walk = 0;
+  let died = false;
   const view = {
     group: g,
     gone: false,
     update(hero, dt, camera) {
       const dx = hero.x - g.position.x;
       const dz = hero.y - g.position.z;
-      if (Math.abs(dx) + Math.abs(dz) > 0.0001) {
+      const moving = Math.abs(dx) + Math.abs(dz) > 0.0001;
+      if (moving) {
         body.rotation.y = Math.atan2(dx, dz);
         walk += dt * 14;
       }
@@ -585,18 +628,113 @@ function makeHero(h) {
       const pct = Math.max(0, hero.hp / hero.maxHp);
       fill.scale.x = Math.max(0.001, pct);
       fill.position.x = -0.29 * (1 - pct);
-      cloth.emissive.setHex(hero.hitFlash > 0 ? 0xff2a2a : hero.pauseT > 0 ? 0x2a4a2a : 0x000000);
+      const flash = hero.hitFlash > 0 ? 0xff2a2a : hero.healFlash > 0 ? 0x2aff6a : hero.pauseT > 0 ? 0x2a4a2a : 0x000000;
+      for (const m of flashMats) m.emissive.setHex(flash);
+      if (def.floats && hero.state === 'walk') body.position.y = 0.12 + Math.sin(walk * 0.3) * 0.04;
+
+      if (model) {
+        if (walkAction) walkAction.timeScale = moving ? 1 : 0.2;
+        model.mixer.update(dt);
+      }
 
       if (hero.state === 'dead') {
         deadT += dt;
         bar.visible = false;
-        body.rotation.x = Math.min(Math.PI / 2, deadT * 6);
-        body.position.y = -Math.max(0, deadT - 0.6) * 0.6;
-        if (deadT > 1.8) view.gone = true;
-      } else {
+        ring.visible = false;
+        if (model && model.clips.death) {
+          if (!died) {
+            died = true;
+            walkAction?.stop();
+            const a = model.mixer.clipAction(model.clips.death);
+            a.setLoop(THREE.LoopOnce, 1);
+            a.clampWhenFinished = true;
+            a.play();
+          }
+          if (deadT > 1.2) body.position.y = -(deadT - 1.2) * 0.6;
+        } else {
+          body.rotation.x = Math.min(Math.PI / 2, deadT * 6);
+          body.position.y = -Math.max(0, deadT - 0.6) * 0.6;
+        }
+        if (deadT > 2.2) view.gone = true;
+      } else if (!model && !def.floats) {
         body.position.y = Math.abs(Math.sin(walk)) * 0.05;
       }
     },
   };
   return view;
+}
+
+// Built-in stand-in models, one silhouette per class.
+function primitiveHero(type, def) {
+  const body = new THREE.Group();
+  const cloth = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.6, emissive: 0x000000 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xe0b48a, roughness: 0.8 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0xc8d0da, metalness: 0.8, roughness: 0.3 });
+  const wood = new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 0.9 });
+
+  const robe = type === 'mage' || type === 'cleric';
+  const torso = robe
+    ? new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.62, 12), cloth)
+    : new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.25, 4, 8), cloth);
+  torso.position.y = robe ? 0.31 : 0.38;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), skin);
+  head.position.y = 0.72;
+  body.add(torso, head);
+
+  if (type === 'knight') {
+    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 8, 0, Math.PI * 2, 0, Math.PI / 1.8), steel);
+    helm.position.y = 0.73;
+    const plume = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.2), new THREE.MeshStandardMaterial({ color: 0xc83a3a }));
+    plume.position.set(0, 0.88, -0.02);
+    const sword = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.03), steel);
+    sword.position.set(0.24, 0.45, 0.05);
+    const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 12), steel);
+    shield.rotation.z = Math.PI / 2;
+    shield.position.set(-0.2, 0.4, 0.04);
+    body.add(helm, plume, sword, shield);
+  } else if (type === 'rogue') {
+    const hood = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.3, 10), cloth);
+    hood.position.y = 0.82;
+    const daggers = [0.22, -0.22].map((x) => {
+      const d = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.22, 0.02), steel);
+      d.position.set(x, 0.36, 0.08);
+      return d;
+    });
+    body.add(hood, ...daggers);
+  } else if (type === 'mage') {
+    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 12), cloth);
+    hat.position.y = 0.95;
+    hat.rotation.z = 0.15;
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.02, 16), cloth);
+    brim.position.y = 0.78;
+    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 6), wood);
+    staff.position.set(0.25, 0.45, 0.05);
+    const orb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.07, 12, 10),
+      new THREE.MeshStandardMaterial({ color: 0xb9a6ff, emissive: 0x7a5cff, emissiveIntensity: 3 })
+    );
+    orb.position.set(0.25, 0.94, 0.05);
+    body.add(hat, brim, staff, orb);
+  } else if (type === 'cleric') {
+    const mitre = new THREE.Mesh(
+      new THREE.ConeGeometry(0.12, 0.28, 4),
+      new THREE.MeshStandardMaterial({ color: 0xffd76a, metalness: 0.5, roughness: 0.4 })
+    );
+    mitre.position.y = 0.9;
+    const mace = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 6), wood);
+    mace.position.set(0.24, 0.4, 0.05);
+    const maceHead = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07), steel);
+    maceHead.position.set(0.24, 0.66, 0.05);
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.16, 0.015, 6, 24),
+      new THREE.MeshStandardMaterial({ color: 0xfff2b0, emissive: 0xffe27a, emissiveIntensity: 2 })
+    );
+    halo.rotation.x = Math.PI / 2;
+    halo.position.y = 1.08;
+    body.add(mitre, mace, maceHead, halo);
+  }
+  body.traverse((o) => (o.castShadow = true));
+  body.scale.setScalar(1.35);
+  body.userData.flashMats = [cloth];
+  return body;
 }

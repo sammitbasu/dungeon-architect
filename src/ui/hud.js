@@ -1,16 +1,20 @@
-// DOM HUD: top bar, trap palette, gates button, banners, floating labels.
+// In-game DOM HUD: top bar, trap palette, gates button, floating labels, toasts.
 
-import { TRAPS } from '../core/defs.js';
+import { TRAPS, TRAP_ORDER } from '../core/defs.js';
 
-const TRAP_ORDER = ['spike', 'slime', 'arrow', 'pit'];
-const ICONS = { spike: '▲', slime: '●', arrow: '➶', pit: '▦' };
+const ICONS = { spike: '▲', slime: '●', arrow: '➶', pit: '▦', blade: '✶', decoy: '▣' };
 
 export function createHud(root, handlers) {
   root.innerHTML = `
     <div class="topbar">
       <div class="level"><span class="lvl-num"></span><span class="lvl-name"></span></div>
       <div class="wave"></div>
-      <div class="gold"><span class="coin"></span><span class="gold-val"></span></div>
+      <div class="right">
+        <div class="score" hidden><span class="score-label">Score</span><span class="score-val"></span></div>
+        <div class="gold"><span class="coin"></span><span class="gold-val"></span></div>
+        <button class="icon-btn fs-btn" title="Fullscreen (F)" aria-label="Toggle fullscreen">⛶</button>
+        <button class="icon-btn pause-btn" title="Menu (Esc)" aria-label="Pause menu">☰</button>
+      </div>
     </div>
     <div class="phase-hint"></div>
     <div class="bottombar">
@@ -19,15 +23,12 @@ export function createHud(root, handlers) {
       <button class="gates btn-primary">Open the gates <kbd>Space</kbd></button>
     </div>
     <div class="floaters"></div>
-    <div class="overlay hidden"><div class="card"></div></div>
   `;
   const $ = (s) => root.querySelector(s);
   const palette = $('.palette');
   const info = $('.trap-info');
   const gates = $('.gates');
   const hint = $('.phase-hint');
-  const overlay = $('.overlay');
-  const card = $('.card');
   const floaters = $('.floaters');
   const labels = [];
 
@@ -48,8 +49,11 @@ export function createHud(root, handlers) {
     return b;
   });
   gates.addEventListener('click', () => handlers.openGates());
+  $('.fs-btn').addEventListener('click', () => handlers.toggleFullscreen());
+  $('.pause-btn').addEventListener('click', () => handlers.pause());
 
   function showInfo(type) {
+    if (info.dataset.raid) return;
     if (!type) {
       info.innerHTML = `<span class="muted">Pick a trap, then click a tile. Right-click sells for a full refund.</span>`;
       return;
@@ -59,30 +63,37 @@ export function createHud(root, handlers) {
   }
   showInfo(null);
 
-  function update(sim, levelIndex, levelCount, selected) {
-    $('.lvl-num').textContent = `Level ${levelIndex + 1}/${levelCount}`;
+  function update(sim, ctx) {
+    $('.lvl-num').textContent = ctx.label;
     $('.lvl-name').textContent = sim.level.name;
     if (sim.phase === 'raid' && !info.dataset.raid) {
       info.dataset.raid = '1';
-      info.innerHTML = `<span><strong>Raid!</strong> Spikes and slime work on their own. Click a glowing <strong>Arrow Wall</strong> or <strong>Trapdoor</strong> as a hero passes.</span>`;
+      info.innerHTML = `<span><strong>Raid!</strong> Passive traps work on their own. Click a glowing <strong>Arrow Wall</strong>, <strong>Trapdoor</strong> or <strong>Blade</strong> as a hero passes.</span>`;
     } else if (sim.phase !== 'raid' && info.dataset.raid) {
       delete info.dataset.raid;
-      showInfo(selected);
+      showInfo(ctx.selected);
     }
-    const waves = sim.level.waves.length;
-    const shown = Math.min(sim.waveIndex + 1, waves);
-    $('.wave').innerHTML = `Wave <strong>${shown}</strong>/${waves} · ${sim.level.waves[Math.min(sim.waveIndex, waves - 1)]
+    const total = sim.waveCount;
+    const idx = Number.isFinite(total) ? Math.min(sim.waveIndex, total - 1) : sim.waveIndex;
+    $('.wave').innerHTML = `Wave <strong>${idx + 1}</strong>${Number.isFinite(total) ? `/${total}` : ''} · ${sim
+      .waveAt(idx)
       .map(cap)
       .join(' + ')}`;
     $('.gold-val').textContent = sim.gold;
+    const scoreBox = $('.score');
+    scoreBox.hidden = ctx.score == null;
+    if (ctx.score != null) $('.score-val').textContent = ctx.score.toLocaleString();
+
     const building = sim.phase === 'build';
     root.classList.toggle('is-raid', sim.phase === 'raid');
+    let key = 0;
     for (const b of buttons) {
       const type = b.dataset.type;
       const locked = !sim.level.traps.includes(type);
       b.hidden = locked;
+      if (!locked) b.querySelector('.key').textContent = ++key;
       b.disabled = !building || sim.gold < TRAPS[type].cost;
-      b.classList.toggle('selected', selected === type && building);
+      b.classList.toggle('selected', ctx.selected === type && building);
     }
     gates.hidden = !building;
     hint.textContent =
@@ -118,27 +129,9 @@ export function createHud(root, handlers) {
     labels.push({ el, x, y, h, life, born: performance.now() });
   }
 
-  function showCard(html, actions) {
-    card.innerHTML = html;
-    const row = document.createElement('div');
-    row.className = 'actions';
-    for (const a of actions) {
-      const b = document.createElement('button');
-      b.className = a.primary ? 'btn-primary' : 'btn-ghost';
-      b.innerHTML = a.label;
-      b.addEventListener('click', () => {
-        hideCard();
-        a.onClick();
-      });
-      row.appendChild(b);
-    }
-    card.appendChild(row);
-    overlay.classList.remove('hidden');
-    row.querySelector('button')?.focus();
-  }
-
-  function hideCard() {
-    overlay.classList.add('hidden');
+  function clearFloaters() {
+    for (const l of labels) l.el.remove();
+    labels.length = 0;
   }
 
   function toast(text) {
@@ -149,7 +142,13 @@ export function createHud(root, handlers) {
     setTimeout(() => el.remove(), 2600);
   }
 
-  return { update, float, showCard, hideCard, toast, showInfo, cardOpen: () => !overlay.classList.contains('hidden') };
+  // Visible trap keys map to the visible buttons, in order.
+  function trapForKey(n) {
+    const visible = buttons.filter((b) => !b.hidden);
+    return visible[n - 1]?.dataset.type || null;
+  }
+
+  return { update, float, toast, showInfo, clearFloaters, trapForKey, show: (on) => root.classList.toggle('off', !on) };
 }
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1);

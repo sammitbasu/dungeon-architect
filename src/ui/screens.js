@@ -1,0 +1,191 @@
+// Full-screen overlays: main menu, cards, leaderboard, settings, name entry, pause.
+
+import { fetchTop, submitScore, cleanName, localBest, MODES } from '../net/leaderboard.js';
+import { getSettings, setSetting } from '../settings.js';
+
+const esc = (s) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+export function createScreens(root, hooks) {
+  root.innerHTML = `<div class="overlay hidden"><div class="card"></div></div>`;
+  const overlay = root.querySelector('.overlay');
+  const card = root.querySelector('.card');
+
+  function open(html, { wide = false, menu = false } = {}) {
+    card.className = `card${wide ? ' wide' : ''}${menu ? ' menu' : ''}`;
+    card.innerHTML = html;
+    overlay.classList.remove('hidden');
+    overlay.classList.toggle('menu-bg', menu);
+    return card;
+  }
+
+  function close() {
+    overlay.classList.add('hidden');
+  }
+
+  function actionsRow(actions) {
+    const row = document.createElement('div');
+    row.className = 'actions';
+    for (const a of actions) {
+      const b = document.createElement('button');
+      b.className = a.primary ? 'btn-primary' : 'btn-ghost';
+      b.innerHTML = a.label;
+      b.addEventListener('click', () => {
+        if (!a.keepOpen) close();
+        a.onClick();
+      });
+      row.appendChild(b);
+    }
+    return row;
+  }
+
+  function showCard(html, actions) {
+    open(html).appendChild(actionsRow(actions));
+    card.querySelector('.actions button')?.focus();
+  }
+
+  function mainMenu(go) {
+    const best = (m) => localBest(m);
+    open(
+      `<p class="eyebrow">Pixel Forge MEGA Jam · Roles Reversed</p>
+       <h1>Dungeon<br/>Architect</h1>
+       <p class="lede">You're not the hero clearing the dungeon.<br/>You're the dungeon clearing the hero.</p>
+       <nav class="menu-list">
+         <button class="menu-item primary" data-go="campaign"><span>Campaign</span><small>5 levels · learn every trap and hero</small></button>
+         <button class="menu-item" data-go="endless"><span>Endless</span><small>Survive as many waves as you can${best('endless') ? ` · best ${best('endless').toLocaleString()}` : ''}</small></button>
+         <button class="menu-item" data-go="custom"><span>Custom Dungeon</span><small>Draw your own map, pick the raiders and traps</small></button>
+         <button class="menu-item" data-go="leaderboard"><span>Leaderboard</span><small>Global top scores</small></button>
+         <button class="menu-item" data-go="settings"><span>Settings</span><small>Volume, name, fullscreen</small></button>
+       </nav>
+       <p class="credits">Music by 21st dragon · Made for the Pixel Forge MEGA Jam</p>`,
+      { menu: true }
+    );
+    card.querySelectorAll('[data-go]').forEach((b) =>
+      b.addEventListener('click', () => {
+        hooks.onInteract();
+        go(b.dataset.go);
+      })
+    );
+    card.querySelector('[data-go]').focus();
+  }
+
+  async function leaderboard(mode = 'endless', { highlight, onBack } = {}) {
+    const render = (body) =>
+      open(
+        `<p class="eyebrow">Global leaderboard</p>
+         <h2>Top Dungeons</h2>
+         <div class="tabs" role="tablist">
+           ${Object.entries(MODES)
+             .map(([m, label]) => `<button role="tab" class="tab${m === mode ? ' on' : ''}" aria-selected="${m === mode}" data-mode="${m}">${label}</button>`)
+             .join('')}
+         </div>
+         <div class="board">${body}</div>
+         <p class="muted small">Your best here: ${localBest(mode).toLocaleString()}</p>`,
+        { wide: true }
+      );
+    render(`<p class="muted">Loading…</p>`);
+    wire();
+    try {
+      const rows = await fetchTop(mode);
+      render(
+        rows.length
+          ? `<table><thead><tr><th>#</th><th>Name</th><th>Score</th><th>Waves</th></tr></thead><tbody>
+            ${rows
+              .map(
+                (r, i) =>
+                  `<tr class="${highlight && r.name === highlight.name && r.score === highlight.score ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.name)}</td><td>${r.score.toLocaleString()}</td><td>${r.waves}</td></tr>`
+              )
+              .join('')}</tbody></table>`
+          : `<p class="muted">No scores yet. Be the first dungeon on the board.</p>`
+      );
+    } catch {
+      render(`<p class="muted">The leaderboard is offline right now. Your best score is still saved on this device.</p>`);
+    }
+    wire();
+
+    function wire() {
+      card.querySelectorAll('[data-mode]').forEach((b) =>
+        b.addEventListener('click', () => leaderboard(b.dataset.mode, { highlight, onBack }))
+      );
+      card.appendChild(actionsRow([{ label: 'Back', primary: true, onClick: onBack || (() => hooks.toMenu()) }]));
+    }
+  }
+
+  function settings(onBack) {
+    const s = getSettings();
+    open(
+      `<p class="eyebrow">Settings</p>
+       <h2>Settings</h2>
+       <label class="field"><span>Music volume</span><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-k="music"></label>
+       <label class="field"><span>Effects volume</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-k="sfx"></label>
+       <label class="field"><span>Leaderboard name</span><input type="text" maxlength="16" value="${esc(s.name)}" data-k="name" placeholder="Your dungeon's name"></label>
+       <button class="btn-ghost fs-toggle">Toggle fullscreen <kbd>F</kbd></button>`
+    );
+    card.querySelectorAll('input[type=range]').forEach((el) =>
+      el.addEventListener('input', () => {
+        setSetting(el.dataset.k, Number(el.value));
+        if (el.dataset.k === 'music') hooks.onMusicVolume(Number(el.value));
+      })
+    );
+    const name = card.querySelector('input[type=text]');
+    name.addEventListener('input', () => setSetting('name', cleanName(name.value)));
+    card.querySelector('.fs-toggle').addEventListener('click', hooks.toggleFullscreen);
+    card.appendChild(actionsRow([{ label: 'Back', primary: true, onClick: onBack }]));
+  }
+
+  // Asks for a name and posts the score. Resolves when the player is done.
+  function submitFlow({ mode, score, waves, title, text }) {
+    return new Promise((resolve) => {
+      const s = getSettings();
+      open(
+        `<p class="eyebrow">${esc(title)}</p>
+         <h2>${score.toLocaleString()} points</h2>
+         <p>${text}</p>
+         <label class="field"><span>Name for the leaderboard</span><input type="text" maxlength="16" value="${esc(s.name)}" placeholder="Your dungeon's name" class="name-in"></label>
+         <p class="status muted small" aria-live="polite"></p>`
+      );
+      const input = card.querySelector('.name-in');
+      const status = card.querySelector('.status');
+      input.focus();
+      input.select();
+      const row = actionsRow([
+        {
+          label: 'Submit score',
+          primary: true,
+          keepOpen: true,
+          onClick: async () => {
+            const name = cleanName(input.value);
+            if (!name) {
+              status.textContent = 'Enter a name (letters, numbers, spaces).';
+              input.focus();
+              return;
+            }
+            setSetting('name', name);
+            status.textContent = 'Sending…';
+            try {
+              const sent = await submitScore({ name, mode, score, waves });
+              leaderboard(mode, { highlight: sent, onBack: () => resolve() });
+            } catch {
+              status.textContent = 'Could not reach the leaderboard. Your best is saved on this device.';
+            }
+          },
+        },
+        { label: 'Skip', onClick: () => resolve() },
+      ]);
+      card.appendChild(row);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') row.querySelector('button').click();
+      });
+    });
+  }
+
+  return {
+    showCard,
+    mainMenu,
+    leaderboard,
+    settings,
+    submitFlow,
+    close,
+    isOpen: () => !overlay.classList.contains('hidden'),
+  };
+}

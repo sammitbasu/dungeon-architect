@@ -36,9 +36,28 @@ export const TRAPS = {
     mode: 'active',
     cooldown: 12,
     open: 0.8,
-    desc: 'Click to drop the floor. Instant kill — if your timing is right.',
+    desc: 'Click to drop the floor. Instant kill — if your timing is right. Mages float over it.',
+  },
+  blade: {
+    name: 'Blade',
+    cost: 70,
+    mount: 'floor',
+    mode: 'active',
+    dmg: 45,
+    cooldown: 6,
+    desc: 'Click to spin. Hits its tile and the four around it.',
+  },
+  decoy: {
+    name: 'Decoy Chest',
+    cost: 40,
+    mount: 'floor',
+    mode: 'passive',
+    lootTime: 1.5,
+    desc: 'Heroes who fall for it detour to loot it and stand still. Once they learn it, they ignore it.',
   },
 };
+
+export const TRAP_ORDER = ['spike', 'slime', 'arrow', 'pit', 'blade', 'decoy'];
 
 export const HEROES = {
   knight: {
@@ -57,9 +76,44 @@ export const HEROES = {
     disarms: 2,
     color: 0x6bbf59,
   },
+  mage: {
+    name: 'Mage',
+    hp: 70,
+    speed: 2.2,
+    loot: 110,
+    disarms: 0,
+    slimeImmune: true,
+    floats: true,
+    color: 0x7a5cff,
+  },
+  cleric: {
+    name: 'Cleric',
+    hp: 120,
+    speed: 1.5,
+    loot: 130,
+    disarms: 0,
+    heal: 10, // hp per second to other heroes nearby
+    healRange: 3,
+    color: 0xf2e6c8,
+  },
 };
+
+export const HERO_ORDER = ['knight', 'rogue', 'mage', 'cleric'];
 
 export const LEARN_COST = 25; // extra path cost of a remembered trap tile
 export const LEARN_LINE_COST = 8; // extra path cost of a tile in a remembered arrow's line
 export const DISARM_TIME = 1; // seconds a rogue spends disarming
-export const SPAWN_GAP = 1.6; // seconds between heroes of the same wave
+export const SPAWN_GAP = 1.1; // seconds between heroes of the same wave
+
+// Endless mode: wave n (0-based) composition and hero HP scale.
+export function endlessWave(n) {
+  const pool = ['knight', 'rogue'];
+  if (n >= 2) pool.push('mage');
+  if (n >= 4) pool.push('cleric');
+  const count = Math.min(6, 1 + Math.floor(n / 2));
+  const wave = [];
+  for (let i = 0; i < count; i++) wave.push(pool[(n * 3 + i * 5) % pool.length]);
+  return wave;
+}
+export const endlessHpScale = (n) => 1 + n * 0.12;
+export const ENDLESS_WAVE_BONUS = 60; // gold after each survived endless wave
