@@ -10,5 +10,9 @@ Put these on the itch.io page too (jam rule: credit every pre-made asset).
   - Cleric: "Adventurer" by Quaternius, https://poly.pizza/m/ZwF0K7WBmu (CC0 1.0), recolored
   - Source file with the edits: `blender/heroes.blend`
 - **Fonts:** Press Start 2P (CodeMan38) and Lato (Łukasz Dziedzic), SIL Open Font License, via Google Fonts
-- **Engine/libraries:** three.js (MIT), Vite (MIT)
+- **Engine/libraries:** three.js (MIT), Vite (MIT), Vitest (MIT)
 - **Leaderboard:** Supabase
+- **Code:** written with the help of Claude Code (Anthropic's AI coding assistant)
+
+CC BY 3.0 notice: "Animated Wizard" by Quaternius (https://poly.pizza/m/kttbFvCl2C), licensed under
+CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Changes: rescaled, animations trimmed, re-exported as GLB.

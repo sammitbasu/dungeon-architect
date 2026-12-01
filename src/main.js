@@ -10,6 +10,7 @@ import { createScreens } from './ui/screens.js';
 import { createEditor } from './ui/editor.js';
 import { sfx, playMusic, unlockAudio, setMusicVolume } from './audio.js';
 import { saveLocalBest } from './net/leaderboard.js';
+import { getSettings, setSetting } from './settings.js';
 
 const canvas = document.querySelector('#game');
 const view = createView(canvas);
@@ -59,7 +60,17 @@ const hud = createHud(document.querySelector('#hud'), {
   toScreen: (x, y, h) => view.toScreen(x, y, h),
   toggleFullscreen,
   pause,
+  setView,
 });
+
+// ---- Camera view (top / angled / side-through-glass), remembered between sessions ----
+function setView(mode) {
+  view.setView(mode);
+  setSetting('view', mode);
+  game.hoverTile = null;
+  refreshHover();
+}
+view.setView(getSettings().view || 'angled', true);
 
 const screens = createScreens(document.querySelector('#screens'), {
   onInteract,
@@ -172,8 +183,25 @@ function currentScore() {
 }
 
 // ---- Input ----
+// Which tiles count as "usable" right now: lets clicks reach floor tiles behind glass walls.
+function pickAccept(button = 0) {
+  const sim = game.sim;
+  if (!sim || !game.mode) return null;
+  if (sim.phase === 'build') {
+    if (button === 2 || !game.selected) return (t) => !!sim.trapAt(t.x, t.y);
+    return (t) => sim.canPlace(game.selected, t.x, t.y);
+  }
+  if (sim.phase === 'raid') {
+    return (t) => {
+      const tr = sim.trapAt(t.x, t.y);
+      return !!tr && TRAPS[tr.type].mode === 'active';
+    };
+  }
+  return null;
+}
+
 canvas.addEventListener('pointermove', (e) => {
-  game.hoverTile = view.pickTile(e.clientX, e.clientY);
+  game.hoverTile = view.pickTile(e.clientX, e.clientY, pickAccept());
   refreshHover();
 });
 canvas.addEventListener('pointerleave', () => {
@@ -185,7 +213,7 @@ canvas.addEventListener('pointerdown', (e) => {
   onInteract();
   const sim = game.sim;
   if (!sim || game.paused || !game.mode) return;
-  const t = view.pickTile(e.clientX, e.clientY);
+  const t = view.pickTile(e.clientX, e.clientY, pickAccept(e.button));
   if (!t) return;
   if (e.button === 2) {
     if (sim.sell(t.x, t.y)) sfx('sell');
@@ -213,6 +241,10 @@ window.addEventListener('keydown', (e) => {
   if (e.target.matches?.('input, textarea, select')) return;
   if (e.key === 'f' || e.key === 'F') {
     toggleFullscreen();
+    return;
+  }
+  if ((e.key === 'v' || e.key === 'V') && game.mode && !screens.isOpen()) {
+    setView(view.cycleView());
     return;
   }
   if (!game.mode || !document.querySelector('#editor').classList.contains('hidden')) return;
@@ -411,7 +443,7 @@ function frame(now) {
     view.sync(sim, dt);
     if (game.mode) {
       const label = game.mode === 'campaign' ? `Level ${game.levelIndex + 1}/${LEVELS.length}` : game.mode === 'endless' ? 'Endless' : 'Custom';
-      hud.update(sim, { label, selected: game.selected, score: currentScore() });
+      hud.update(sim, { label, selected: game.selected, score: currentScore(), view: view.getView() });
       if (sim.phase === 'raid') refreshHover();
     }
   }

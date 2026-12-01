@@ -37,6 +37,16 @@ export function createView(canvas) {
   const focus = new THREE.Vector3();
   let zoom = 1;
 
+  // Camera views. 'side' turns the walls to glass so nothing hides behind them.
+  let viewMode = 'angled';
+  const camTarget = new THREE.Vector3();
+  const lookTarget = new THREE.Vector3();
+  const lookNow = new THREE.Vector3();
+  let glass = 0; // 0 = stone walls, 1 = glass walls (eased)
+  let wallMat = null;
+  let capMat = null;
+  let pane = null;
+
   scene.add(new THREE.HemisphereLight(0x8aa0d0, 0x101014, 0.9));
   const sun = new THREE.DirectionalLight(0x9fb8ff, 0.6);
   sun.castShadow = true;
@@ -93,11 +103,8 @@ export function createView(canvas) {
       new THREE.MeshStandardMaterial({ roughness: 0.95 }),
       floorTiles.length
     );
-    const walls = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(1, WALL_H, 1),
-      new THREE.MeshStandardMaterial({ roughness: 0.9 }),
-      wallTiles.length
-    );
+    wallMat = new THREE.MeshStandardMaterial({ roughness: 0.9, transparent: true, opacity: 1 });
+    const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, WALL_H, 1), wallMat, wallTiles.length);
     const m = new THREE.Matrix4();
     const c = new THREE.Color();
     floorTiles.forEach((t, i) => {
@@ -121,13 +128,39 @@ export function createView(canvas) {
 
     // Neon caps on the walls that touch the floor: keeps the maze readable in the dark.
     const edges = wallTiles.filter((t) => DIRS.some((d) => isFloor(grid, t.x + d.x, t.y + d.y)));
-    const caps = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(1, 0.04, 1),
-      new THREE.MeshStandardMaterial({ color: 0x141b30, emissive: 0x1a3a8c, emissiveIntensity: 0.12, roughness: 0.8 }),
-      edges.length
-    );
+    capMat = new THREE.MeshStandardMaterial({ color: 0x141b30, emissive: 0x1a3a8c, emissiveIntensity: 0.12, roughness: 0.8 });
+    const caps = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.04, 1), capMat, edges.length);
     edges.forEach((t, i) => caps.setMatrixAt(i, m.makeTranslation(t.x, WALL_H + 0.02, t.y)));
     levelGroup.add(caps);
+
+    // Glass pane along the front of the dungeon, seen in the side view (the "ant farm" glass).
+    pane = new THREE.Group();
+    const paneW = grid.w;
+    const paneH = 1.6;
+    const sheet = new THREE.Mesh(
+      new THREE.PlaneGeometry(paneW, paneH),
+      new THREE.MeshStandardMaterial({ color: 0x9fd4ff, transparent: true, opacity: 0, roughness: 0.05, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide })
+    );
+    const frame = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.PlaneGeometry(paneW, paneH)),
+      new THREE.LineBasicMaterial({ color: COLORS.ready, transparent: true, opacity: 0 })
+    );
+    // a few diagonal glints so the pane reads as glass
+    const glints = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const g = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.08 + i * 0.05, paneH * 1.4),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })
+      );
+      g.rotation.z = -0.5;
+      g.position.set(-paneW * 0.3 + i * 0.45, 0, 0.01);
+      glints.add(g);
+    }
+    pane.add(sheet, frame, glints);
+    pane.position.set(focus.x, paneH / 2 - 0.1, grid.h - 0.5);
+    pane.visible = false;
+    pane.userData = { sheet, frame, glints };
+    levelGroup.add(pane);
     pickMeshes = [walls, floor];
     pickTiles = new Map([
       [floor.uuid, floorTiles],
@@ -163,6 +196,7 @@ export function createView(canvas) {
     levelGroup.add(chest);
 
     focus.set((grid.w - 1) / 2, 0, (grid.h - 1) / 2);
+    pane.position.x = focus.x;
     sun.position.set(focus.x - 6, 14, focus.z + 6);
     sun.target.position.copy(focus);
     const r = Math.max(grid.w, grid.h);
@@ -182,29 +216,96 @@ export function createView(canvas) {
     placeCamera();
   }
 
-  function placeCamera() {
+  // Work out where the camera should be for the current view; snap = jump there now.
+  function placeCamera(snap = true) {
     if (!grid) return;
     // Fit the level on screen, then apply the player's zoom.
     const fitW = grid.w / camera.aspect;
     const dist = Math.max(grid.h * 1.25, fitW * 1.1) * 1.45 * zoom;
-    camera.position.set(focus.x, dist * 0.95, focus.z + dist * 0.32);
-    camera.lookAt(focus.x, 0, focus.z + 0.2);
+    if (viewMode === 'top') {
+      camTarget.set(focus.x, dist * 1.02, focus.z + 0.35);
+      lookTarget.set(focus.x, 0, focus.z + 0.3);
+    } else if (viewMode === 'side') {
+      // Low, from the front: the dungeon reads like a cross-section behind glass.
+      const d = Math.max(grid.h * 1.6, fitW * 1.15) * 1.25 * zoom;
+      camTarget.set(focus.x, d * 0.42, focus.z + d * 0.92);
+      lookTarget.set(focus.x, 0.3, focus.z + 0.6);
+    } else {
+      camTarget.set(focus.x, dist * 0.95, focus.z + dist * 0.32);
+      lookTarget.set(focus.x, 0, focus.z + 0.2);
+    }
+    if (snap) {
+      camera.position.copy(camTarget);
+      lookNow.copy(lookTarget);
+      camera.lookAt(lookNow);
+      glass = viewMode === 'side' ? 1 : 0;
+      applyGlass();
+    }
   }
 
   function setZoom(delta) {
     zoom = THREE.MathUtils.clamp(zoom * (delta > 0 ? 1.1 : 0.9), 0.55, 1.4);
-    placeCamera();
+    placeCamera(false);
+  }
+
+  const VIEWS = ['top', 'angled', 'side'];
+  function setView(mode, snap = false) {
+    if (!VIEWS.includes(mode)) return;
+    viewMode = mode;
+    placeCamera(snap);
+  }
+  function cycleView() {
+    setView(VIEWS[(VIEWS.indexOf(viewMode) + 1) % VIEWS.length]);
+    return viewMode;
+  }
+
+  // Ease the camera toward its target and fade the walls between stone and glass.
+  function updateCamera(dt) {
+    const k = 1 - Math.exp(-dt * 7);
+    camera.position.lerp(camTarget, k);
+    lookNow.lerp(lookTarget, k);
+    camera.lookAt(lookNow);
+    const want = viewMode === 'side' ? 1 : 0;
+    if (Math.abs(glass - want) > 0.001) {
+      glass += (want - glass) * k;
+      applyGlass();
+    }
+  }
+
+  function applyGlass() {
+    if (!wallMat) return;
+    wallMat.opacity = 1 - glass * 0.82;
+    wallMat.depthWrite = glass < 0.5;
+    wallMat.metalness = glass * 0.3;
+    wallMat.roughness = 0.9 - glass * 0.75;
+    capMat.emissiveIntensity = 0.12 + glass * 1.4;
+    capMat.emissive.setHex(glass > 0.5 ? 0x3aa8ff : 0x1a3a8c);
+    if (pane) {
+      pane.visible = glass > 0.02;
+      const { sheet, frame, glints } = pane.userData;
+      sheet.material.opacity = glass * 0.07;
+      frame.material.opacity = glass * 0.7;
+      glints.children.forEach((g, i) => (g.material.opacity = glass * (0.05 + i * 0.02)));
+    }
   }
 
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
-  function pickTile(clientX, clientY) {
+  // Tile under the pointer. `accept(tile)` lets the caller prefer a usable tile further along
+  // the ray (e.g. a floor tile seen through a glass wall); otherwise the nearest tile wins.
+  function pickTile(clientX, clientY, accept) {
     const rect = canvas.getBoundingClientRect();
     ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
-    const hit = raycaster.intersectObjects(pickMeshes, false)[0];
-    if (!hit) return null;
-    return pickTiles.get(hit.object.uuid)[hit.instanceId] || null;
+    const tiles = raycaster
+      .intersectObjects(pickMeshes, false)
+      .map((hit) => pickTiles.get(hit.object.uuid)[hit.instanceId])
+      .filter(Boolean)
+      .slice(0, 6);
+    if (!tiles.length) return null;
+    // Only look through walls when they're glass; solid walls block what's behind them.
+    if (accept && glass > 0.5) return tiles.find(accept) || tiles[0];
+    return tiles[0];
   }
 
   function setHover(tile, valid, line) {
@@ -226,6 +327,7 @@ export function createView(canvas) {
   // ---- Sync with sim ----
   function sync(sim, dt) {
     const t = sim.time;
+    updateCamera(dt);
     // traps
     const live = new Set(sim.traps.map((tr) => tr.id));
     for (const [id, v] of trapViews) {
@@ -358,7 +460,22 @@ export function createView(canvas) {
   }
 
   window.addEventListener('resize', resize);
-  return { loadLevel, sync, render, pickTile, setHover, setZoom, arrowVolley, burst, toScreen, resize, scene };
+  return {
+    loadLevel,
+    sync,
+    render,
+    pickTile,
+    setHover,
+    setZoom,
+    setView,
+    cycleView,
+    getView: () => viewMode,
+    arrowVolley,
+    burst,
+    toScreen,
+    resize,
+    scene,
+  };
 }
 
 // ---- Mesh builders (placeholder art) ----

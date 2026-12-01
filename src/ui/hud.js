@@ -10,6 +10,11 @@ export function createHud(root, handlers) {
       <div class="level"><span class="lvl-num"></span><span class="lvl-name"></span></div>
       <div class="wave"></div>
       <div class="right">
+        <div class="views glass" role="group" aria-label="Camera view (V)">
+          <button data-view="top" title="Top-down view (V)">Top</button>
+          <button data-view="angled" title="Angled view (V)">Angled</button>
+          <button data-view="side" title="Side view through glass (V)">Side</button>
+        </div>
         <div class="score" hidden><span class="score-label">Score</span><span class="score-val"></span></div>
         <div class="gold"><span class="coin"></span><span class="gold-val"></span></div>
         <button class="icon-btn fs-btn" title="Fullscreen (F)" aria-label="Toggle fullscreen">⛶</button>
@@ -50,6 +55,8 @@ export function createHud(root, handlers) {
   });
   gates.addEventListener('click', () => handlers.openGates());
   $('.fs-btn').addEventListener('click', () => handlers.toggleFullscreen());
+  const viewButtons = [...root.querySelectorAll('[data-view]')];
+  viewButtons.forEach((b) => b.addEventListener('click', () => handlers.setView(b.dataset.view)));
   $('.pause-btn').addEventListener('click', () => handlers.pause());
 
   function showInfo(type) {
@@ -80,6 +87,11 @@ export function createHud(root, handlers) {
       .map(cap)
       .join(' + ')}`;
     $('.gold-val').textContent = sim.gold;
+    for (const b of viewButtons) {
+      const on = b.dataset.view === ctx.view;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
     const scoreBox = $('.score');
     scoreBox.hidden = ctx.score == null;
     if (ctx.score != null) $('.score-val').textContent = ctx.score.toLocaleString();
