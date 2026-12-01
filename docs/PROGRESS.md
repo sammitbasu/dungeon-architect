@@ -46,7 +46,7 @@ the browser (the jam recommends browser builds).
   walls turn to glass with glowing edges so heroes and traps are never hidden. Clicks reach floor
   tiles behind glass walls.
 - README with controls, modes, full credits and licences; `THIRD_PARTY_LICENSES.md`; this log.
-- Repository pushed to GitHub (`sammitbasu/aaravxjimothy`).
+- Repository on GitHub: [sammitbasu/dungeon-architect](https://github.com/sammitbasu/dungeon-architect).
 - **Map makeover:** stone floor and brick walls (Poly Haven CC0 photo textures), dark ground around
   the dungeon, more torchlight, drifting dust, a vignette, and bubbling acid slime.
 - **Clear starting point:** a stone gate with a glowing portal and pulsing rings marked
