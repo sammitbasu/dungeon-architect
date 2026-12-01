@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Dungeon Architect: game plan</title>
+<!-- Hand-drawn planning board in the style of Excalidraw: rough.js (the library Excalidraw uses)
+     and Excalidraw's Virgil font. Open in a browser; docs/planning.png is a screenshot of it. -->
+<script src="https://unpkg.com/roughjs@4.6.6/bundled/rough.js"></script>
+<style>
+  @font-face {
+    font-family: 'Virgil';
+    src: url('https://unpkg.com/@excalidraw/excalidraw@0.17.6/dist/excalidraw-assets/Virgil.woff2') format('woff2');
+  }
+  html, body { margin: 0; background: #fff; }
+  svg { display: block; }
+  text { font-family: 'Virgil', 'Comic Sans MS', cursive; fill: #1e1e1e; }
+</style>
+</head>
+<body>
+<svg id="board" width="1800" height="1200" viewBox="0 0 1800 1200" xmlns="http://www.w3.org/2000/svg"></svg>
+<script>
+const svg = document.getElementById('board');
+const rc = rough.svg(svg);
+const INK = '#1e1e1e';
+const C = { red: '#ffc9c9', blue: '#a5d8ff', yellow: '#ffec99', green: '#b2f2bb', violet: '#d0bfff', note: '#fff3bf', gray: '#e9ecef' };
+let seed = 7;
+const opts = (o = {}) => ({ stroke: INK, strokeWidth: 2, roughness: 1.4, bowing: 1.2, seed: seed++, ...o });
+
+function box(x, y, w, h, fill, extra = {}) {
+  svg.appendChild(rc.rectangle(x, y, w, h, opts({ fill, fillStyle: 'hachure', hachureGap: 7, fillWeight: 1.4, ...extra })));
+}
+function text(x, y, s, size = 22, o = {}) {
+  const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  t.setAttribute('x', x);
+  t.setAttribute('y', y);
+  t.setAttribute('font-size', size);
+  if (o.anchor) t.setAttribute('text-anchor', o.anchor);
+  if (o.color) t.setAttribute('style', `fill:${o.color}`);
+  if (o.rotate) t.setAttribute('transform', `rotate(${o.rotate} ${x} ${y})`);
+  t.textContent = s;
+  svg.appendChild(t);
+}
+function lines(x, y, arr, size = 21, gap = 31) {
+  arr.forEach((s, i) => text(x, y + i * gap, s, size));
+}
+function arrowHead(x2, y2, ang, color = INK) {
+  const a = 0.45, len = 16;
+  svg.appendChild(rc.line(x2, y2, x2 - len * Math.cos(ang - a), y2 - len * Math.sin(ang - a), opts({ stroke: color })));
+  svg.appendChild(rc.line(x2, y2, x2 - len * Math.cos(ang + a), y2 - len * Math.sin(ang + a), opts({ stroke: color })));
+}
+function arrow(x1, y1, x2, y2, color = INK, dashed = false) {
+  const o = opts({ stroke: color, ...(dashed ? { strokeLineDash: [8, 8] } : {}) });
+  svg.appendChild(rc.line(x1, y1, x2, y2, o));
+  arrowHead(x2, y2, Math.atan2(y2 - y1, x2 - x1), color);
+}
+function curve(points, color = INK) {
+  svg.appendChild(rc.curve(points, opts({ stroke: color })));
+  const [a, b] = points.slice(-2);
+  arrowHead(b[0], b[1], Math.atan2(b[1] - a[1], b[0] - a[0]), color);
+}
+function heading(x, y, s) {
+  text(x, y, s, 26);
+  svg.appendChild(rc.line(x, y + 8, x + s.length * 13.5, y + 6, opts({ strokeWidth: 1.5, roughness: 2 })));
+}
+
+document.fonts.load('22px Virgil').finally(draw);
+
+function draw() {
+  // ---- Title
+  text(40, 66, 'Dungeon Architect: game plan', 46);
+  text(42, 104, 'Pixel Forge MEGA Jam  ·  theme: ROLES REVERSED  ·  10 days', 24, { color: '#495057' });
+
+  // ---- Column 1: the flip, heroes learn, modes
+  box(40, 140, 520, 210, C.red);
+  heading(64, 182, 'THE FLIP');
+  lines(64, 226, [
+    'usually: the hero clears the dungeon',
+    'ours:  YOU are the dungeon!',
+    'computer heroes raid you for your gold',
+    '"you\'re the dungeon clearing the hero"',
+  ]);
+  svg.appendChild(rc.line(64, 218, 425, 216, opts({ strokeWidth: 1.5 }))); // strike-through "usually"
+
+  box(40, 380, 520, 270, C.violet);
+  heading(64, 422, 'HEROES LEARN (the twist)');
+  const steps = ['hero gets hurt by a trap', 'shows "!" and remembers that tile', 'that tile costs +25 on its path', 'next hero takes another road', 'so YOU keep moving your traps'];
+  steps.forEach((s, i) => {
+    text(84, 466 + i * 38, s, 21);
+    if (i < steps.length - 1) arrow(70, 452 + i * 38, 70, 478 + i * 38);
+  });
+
+  box(40, 680, 520, 210, C.green);
+  heading(64, 722, 'MODES');
+  lines(64, 764, [
+    'Campaign: 5 levels, teaches every trap',
+    'Endless: waves forever, gets tougher',
+    'Custom Dungeon: draw map, pick raiders',
+    'global leaderboard (Supabase)',
+  ]);
+
+  // ---- Column 2: core loop
+  heading(620, 182, 'CORE LOOP');
+  box(620, 210, 220, 110, C.blue);
+  text(730, 252, 'BUILD', 30, { anchor: 'middle' });
+  text(730, 290, 'place traps, spend gold', 16, { anchor: 'middle' });
+  box(1080, 210, 220, 110, C.yellow);
+  text(1190, 252, 'RAID', 30, { anchor: 'middle' });
+  text(1190, 286, 'heroes walk in (A* path)', 16, { anchor: 'middle' });
+  text(1190, 308, 'you click traps to fire', 16, { anchor: 'middle' });
+  box(850, 420, 220, 110, C.green);
+  text(960, 462, 'HERO DIES', 26, { anchor: 'middle' });
+  text(960, 496, '+ loot gold', 18, { anchor: 'middle' });
+  box(1100, 420, 200, 110, C.red);
+  text(1200, 462, 'CHEST STOLEN', 22, { anchor: 'middle' });
+  text(1200, 496, 'lose: retry level', 18, { anchor: 'middle' });
+  arrow(845, 262, 1072, 262);
+  text(958, 248, 'open the gates!', 19, { anchor: 'middle' });
+  arrow(1110, 326, 1030, 414);
+  arrow(1205, 326, 1205, 414, '#e03131');
+  curve([[845, 480], [740, 450], [720, 330]]);
+  text(752, 418, 'next wave', 18);
+  text(905, 370, 'wave after wave...', 18, { color: '#868e96' });
+
+  // ---- Column 2: level sketch
+  heading(620, 620, 'LEVEL SKETCH: "The Front Door"');
+  const map = ['###############', '#S............#', '#############.#', '#.............#', '#.#############', '#............T#', '###############'];
+  const cs = 28, ox = 630, oy = 650;
+  map.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === '#') svg.appendChild(rc.rectangle(ox + x * cs, oy + y * cs, cs, cs, opts({ fill: '#ced4da', fillStyle: 'cross-hatch', hachureGap: 6, strokeWidth: 1, roughness: 1 })));
+    if (ch === 'S') { box(ox + x * cs + 3, oy + y * cs + 3, cs - 6, cs - 6, C.blue, { fillStyle: 'solid' }); text(ox + x * cs + cs / 2, oy + y * cs + 24, 'S', 18, { anchor: 'middle' }); }
+    if (ch === 'T') { box(ox + x * cs + 3, oy + y * cs + 3, cs - 6, cs - 6, '#ffd43b', { fillStyle: 'solid' }); text(ox + x * cs + cs / 2, oy + y * cs + 24, '$', 18, { anchor: 'middle' }); }
+  }));
+  const P = (x, y) => [ox + x * cs + cs / 2, oy + y * cs + cs / 2];
+  svg.appendChild(rc.linearPath([P(2, 1), P(13, 1), P(13, 3), P(1, 3), P(1, 5), P(12, 5)], opts({ stroke: '#1971c2', strokeWidth: 2.5, strokeLineDash: [10, 8] })));
+  arrowHead(...P(12.6, 5), 0, '#1971c2');
+  // annotations
+  text(1090, 676, 'spikes in the', 17, { color: '#c92a2a' });
+  text(1090, 698, 'long hall', 17, { color: '#c92a2a' });
+  arrow(1086, 684, ...P(9, 1), '#c92a2a');
+  text(1090, 750, 'arrow wall shoots', 17, { color: '#c92a2a' });
+  text(1090, 772, 'down a corridor', 17, { color: '#c92a2a' });
+  arrow(1086, 758, ox + 15 * cs - 4, oy + 3 * cs + cs / 2, '#c92a2a');
+  text(1090, 830, 'show the route', 17, { color: '#1971c2' });
+  text(1090, 852, 'heroes will take!', 17, { color: '#1971c2' });
+
+  // ---- Column 3: traps and heroes
+  box(1360, 140, 400, 390, C.yellow);
+  heading(1384, 182, 'TRAPS (damage)');
+  lines(1384, 226, [
+    'Spikes ........ 50  auto',
+    'Slime ........ 10 + slow',
+    'Arrow Wall ... 65  line',
+    'Trapdoor ..... KILL  click',
+    'Blade ........ 80  5 tiles',
+    'Decoy Chest .. lure',
+  ], 22, 38);
+  text(1384, 470, 'active traps = timing skill', 19, { color: '#868e96' });
+  text(1384, 500, 'passive traps = layout skill', 19, { color: '#868e96' });
+
+  box(1360, 560, 400, 330, C.blue);
+  heading(1384, 602, 'HEROES');
+  lines(1384, 646, [
+    'Knight  150 HP  tank',
+    'Rogue  90 HP  disarms traps',
+    'Mage  70 HP  floats, no slime',
+    'Cleric  120 HP  heals others',
+  ], 22, 40);
+  text(1384, 830, '-> kill the Cleric first!', 21, { color: '#c92a2a' });
+  text(1384, 862, 'every hero has a counter', 19, { color: '#495057' });
+
+  // ---- Bottom: 10 day timeline
+  heading(40, 950, '10 DAY PLAN');
+  const x0 = 70, x1 = 1270, ty = 1040;
+  svg.appendChild(rc.line(x0, ty, x1, ty, opts({ strokeWidth: 2.5 })));
+  arrowHead(x1, ty, 0);
+  const days = [
+    [1, 'sim + slice', 'menus, models', true],
+    [2, 'visuals, views', 'trap guide', true],
+    [3, 'music + SFX', '(21st dragon)'],
+    [4, 'sound pass', ''],
+    [5, 'playtest', 'balance'],
+    [6, 'balance', 'fixes'],
+    [7, 'more levels', ''],
+    [8, 'polish', 'juice'],
+    [9, 'itch page', 'build upload'],
+    [10, 'SUBMIT!', ''],
+  ];
+  days.forEach(([d, a, b, done], i) => {
+    const x = x0 + 40 + i * 118;
+    svg.appendChild(rc.circle(x, ty, 22, opts({ fill: done ? '#40c057' : d === 10 ? '#ff8787' : '#fff', fillStyle: 'solid' })));
+    text(x, ty - 26, `Day ${d}`, 18, { anchor: 'middle' });
+    text(x, ty + 42, a, 17, { anchor: 'middle' });
+    if (b) text(x, ty + 66, b, 17, { anchor: 'middle', color: '#495057' });
+    if (done) text(x, ty + 7, '✓', 16, { anchor: 'middle', color: '#fff' });
+  });
+  text(70, 1150, 'green = done', 17, { color: '#2b8a3e' });
+
+  // ---- Bottom right: tech sticky note
+  box(1360, 920, 400, 250, C.note, { fillStyle: 'solid' });
+  heading(1384, 960, 'TECH + RULES');
+  lines(1384, 998, [
+    'three.js + Vite, plays in browser',
+    'game logic in plain JS + Vitest',
+    'Quaternius models > Blender > GLB',
+    'Poly Haven stone textures (CC0)',
+    'music: 21st dragon',
+    'no AI art/music, credit everything',
+  ], 19, 27);
+}
+</script>
+</body>
+</html>

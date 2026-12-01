@@ -21,3 +21,6 @@ desktop.ini
 # Node
 node_modules/
 dist/
+
+# Playwright MCP output
+.playwright-mcp/

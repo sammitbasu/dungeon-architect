@@ -87,3 +87,29 @@ describe('new heroes and traps', () => {
     expect(sim.gold).toBe(gold + HEROES.knight.loot + ENDLESS_WAVE_BONUS);
   });
 });
+
+describe('damage pass and route preview', () => {
+  it('slime burns as well as slowing', () => {
+    const sim = createSim(level());
+    sim.place('slime', 2, 1);
+    sim.startRaid();
+    run(sim, 1);
+    expect(sim.heroes[0].hp).toBe(HEROES.knight.hp - TRAPS.slime.dmg);
+    expect(sim.heroes[0].slowT).toBeGreaterThan(0);
+  });
+
+  it('previews the road from the entrance to the treasure', () => {
+    const sim = createSim(level());
+    const p = sim.previewPath();
+    expect(p.at(-1)).toEqual({ x: 7, y: 1 });
+    expect(p).toHaveLength(6);
+  });
+
+  it('the preview detours through an unlearned decoy', () => {
+    const sim = createSim(level());
+    sim.place('decoy', 1, 3);
+    const p = sim.previewPath();
+    expect(p.some((t) => t.x === 1 && t.y === 3)).toBe(true);
+    expect(p.at(-1)).toEqual({ x: 7, y: 1 });
+  });
+});

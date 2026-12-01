@@ -58,4 +58,6 @@ SOFTWARE.
 ## Assets
 
 - Quaternius character models: CC0 1.0 (public domain dedication), except "Animated Wizard": CC BY 3.0. See README > Credits.
+- Poly Haven textures (Medieval Blocks 03, Stone Brick Wall 001): CC0 1.0.
+- Planning image only (`docs/planning/`, not part of the game): rough.js (MIT, Preet Shihn) and the Virgil font (SIL OFL 1.1, Excalidraw), loaded from unpkg.
 - Press Start 2P and Lato fonts: SIL Open Font License 1.1, loaded from Google Fonts (not redistributed in this repo).

@@ -1,6 +1,6 @@
 // In-game DOM HUD: top bar, trap palette, gates button, floating labels, toasts.
 
-import { TRAPS, TRAP_ORDER } from '../core/defs.js';
+import { TRAPS, TRAP_ORDER, dmgLabel } from '../core/defs.js';
 
 const ICONS = { spike: '▲', slime: '●', arrow: '➶', pit: '▦', blade: '✶', decoy: '▣' };
 
@@ -17,6 +17,7 @@ export function createHud(root, handlers) {
         </div>
         <div class="score" hidden><span class="score-label">Score</span><span class="score-val"></span></div>
         <div class="gold"><span class="coin"></span><span class="gold-val"></span></div>
+        <button class="icon-btn guide-btn" title="Trap & hero guide (G)" aria-label="Open the trap and hero guide">?</button>
         <button class="icon-btn fs-btn" title="Fullscreen (F)" aria-label="Toggle fullscreen">⛶</button>
         <button class="icon-btn pause-btn" title="Menu (Esc)" aria-label="Pause menu">☰</button>
       </div>
@@ -46,7 +47,8 @@ export function createHud(root, handlers) {
       <span class="key">${i + 1}</span>
       <span class="icon icon-${type}">${ICONS[type]}</span>
       <span class="name">${def.name}</span>
-      <span class="meta"><span class="cost">${def.cost}g</span><span class="mode mode-${def.mode}">${def.mode === 'active' ? 'Click' : 'Auto'}</span></span>`;
+      <span class="meta"><span class="cost">${def.cost}g</span><span class="mode mode-${def.mode}">${def.mode === 'active' ? 'Click' : 'Auto'}</span></span>
+      <span class="dmg${def.kills ? ' kill' : ''}">${dmgLabel(type)}</span>`;
     b.addEventListener('click', () => handlers.select(type));
     b.addEventListener('mouseenter', () => showInfo(type));
     b.addEventListener('mouseleave', () => showInfo(handlers.selected()));
@@ -55,6 +57,7 @@ export function createHud(root, handlers) {
   });
   gates.addEventListener('click', () => handlers.openGates());
   $('.fs-btn').addEventListener('click', () => handlers.toggleFullscreen());
+  $('.guide-btn').addEventListener('click', () => handlers.guide());
   const viewButtons = [...root.querySelectorAll('[data-view]')];
   viewButtons.forEach((b) => b.addEventListener('click', () => handlers.setView(b.dataset.view)));
   $('.pause-btn').addEventListener('click', () => handlers.pause());
@@ -66,7 +69,7 @@ export function createHud(root, handlers) {
       return;
     }
     const d = TRAPS[type];
-    info.innerHTML = `<strong>${d.name}</strong> · ${d.mount === 'wall' ? 'wall' : 'floor'} · ${d.desc}`;
+    info.innerHTML = `<span><strong>${d.name}</strong> · <span class="info-dmg">${dmgLabel(type)}</span> · ${d.area} · ${d.desc}</span>`;
   }
   showInfo(null);
 

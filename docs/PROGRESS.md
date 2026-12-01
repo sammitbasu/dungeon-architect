@@ -47,6 +47,16 @@ the browser (the jam recommends browser builds).
   tiles behind glass walls.
 - README with controls, modes, full credits and licences; `THIRD_PARTY_LICENSES.md`; this log.
 - Repository pushed to GitHub (`sammitbasu/aaravxjimothy`).
+- **Map makeover:** stone floor and brick walls (Poly Haven CC0 photo textures), dark ground around
+  the dungeon, more torchlight, drifting dust, a vignette, and bubbling acid slime.
+- **Clear starting point:** a stone gate with a glowing portal and pulsing rings marked
+  **HEROES ENTER**, and **YOUR TREASURE** over the chest. During the build phase the map draws the
+  road the next hero will take as glowing chevrons, updating as heroes learn and decoys are placed.
+- **Traps hit harder:** Spikes 30 to 50, Arrow Wall 40 to 65, Blade 45 to 80, Slime now burns for 10.
+  Endless hero HP growth raised from 12% to 16% per wave to keep pressure on.
+- **Trap & Hero Guide** (G or ?): damage, reload, area and trigger for every trap, a hits-to-kill
+  chart per hero, and a counter tip for each hero. Damage is also on every trap button.
+- **Planning image:** the whole game plan sketched Excalidraw-style (`docs/planning.png`).
 
 **Next:** drop in 21st dragon's tracks and sound effects, balance pass with real players (the
 trapdoor at a choke point is strong), itch.io page and build upload.

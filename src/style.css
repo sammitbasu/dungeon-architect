@@ -270,3 +270,39 @@ kbd { font-family: var(--pixel); font-size: 8px; padding: 3px 5px; border: 1px s
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* ---- v3: damage labels, trap guide, vignette ---- */
+body::after {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 1;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+}
+#hud, #screens, #editor { z-index: 2; }
+#screens { z-index: 5; }
+#editor { z-index: 6; }
+.trap-btn .dmg {
+  font-family: var(--pixel); font-size: 8px; color: #ff9a80; letter-spacing: 0.02em;
+  padding: 2px 5px; border-radius: 3px; background: rgba(255, 90, 58, 0.12);
+}
+.trap-btn .dmg.kill { color: #fff; background: rgba(255, 60, 60, 0.55); }
+.info-dmg { color: #ff9a80; font-weight: 900; }
+.guide-btn { font-family: var(--pixel); font-size: 13px; color: var(--accent-hi); }
+
+.guide { max-height: min(62vh, 620px); overflow: auto; padding-right: 6px; }
+.guide h3 { font-family: var(--pixel); font-size: 10px; color: var(--muted); text-transform: uppercase; margin: 18px 0 8px; letter-spacing: 0.05em; }
+.guide h3:first-child { margin-top: 4px; }
+.g-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.g-table th { text-align: left; font-family: var(--pixel); font-size: 8px; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); font-weight: 400; vertical-align: bottom; }
+.g-table th small { font-family: var(--body); font-size: 11px; color: var(--muted); }
+.g-table td { padding: 7px 8px; border-bottom: 1px solid rgba(31, 58, 122, 0.35); }
+.g-table .num { text-align: right; }
+.g-table td.kill strong, .g-table td.kill { color: #ff7a6a; font-weight: 900; }
+.g-table .g-desc td { color: var(--muted); font-size: 12px; padding-top: 0; border-bottom-color: var(--line); }
+.g-table tr:has(+ .g-desc) td { border-bottom: none; }
+.g-icon { display: inline-block; width: 18px; text-align: center; }
+.g-kill td:first-child { font-weight: 700; }
+.g-heroes { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; font-size: 13px; line-height: 1.5; }
+.g-heroes li { display: flex; gap: 10px; align-items: flex-start; }
+.g-dot { width: 12px; height: 12px; border-radius: 50%; margin-top: 4px; flex: none; box-shadow: 0 0 8px currentColor; }
+.card.wide:has(.guide) { width: min(760px, 100%); }
+
+.guide, .board { scrollbar-color: #2a3a6a transparent; scrollbar-width: thin; }

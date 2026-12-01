@@ -61,7 +61,16 @@ const hud = createHud(document.querySelector('#hud'), {
   toggleFullscreen,
   pause,
   setView,
+  guide: openGuide,
 });
+
+// Trap & hero guide during play: pauses, then returns to where you were.
+function openGuide() {
+  if (!game.mode || screens.isOpen()) return;
+  const wasPaused = game.paused;
+  game.paused = true;
+  screens.guide(() => (game.paused = wasPaused));
+}
 
 // ---- Camera view (top / angled / side-through-glass), remembered between sessions ----
 function setView(mode) {
@@ -109,6 +118,7 @@ function toMenu() {
       screens.close();
       editor.open();
     } else if (where === 'leaderboard') screens.leaderboard('endless');
+    else if (where === 'guide') screens.guide(toMenu);
     else if (where === 'settings') screens.settings(toMenu);
   });
 }
@@ -241,6 +251,10 @@ window.addEventListener('keydown', (e) => {
   if (e.target.matches?.('input, textarea, select')) return;
   if (e.key === 'f' || e.key === 'F') {
     toggleFullscreen();
+    return;
+  }
+  if ((e.key === 'g' || e.key === 'G') && game.mode && !screens.isOpen()) {
+    openGuide();
     return;
   }
   if ((e.key === 'v' || e.key === 'V') && game.mode && !screens.isOpen()) {

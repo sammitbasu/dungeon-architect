@@ -1,5 +1,5 @@
-// Three.js view of the simulation. Placeholder art made from primitives; every mesh
-// builder lives in one function so it can be swapped for a Blender glTF later.
+// Three.js view of the simulation: textured stone dungeon, entrance gate, route preview,
+// traps, hero models and effects. Each mesh builder lives in one function.
 
 import * as THREE from 'three';
 import { TRAPS, HEROES } from '../core/defs.js';
@@ -47,8 +47,8 @@ export function createView(canvas) {
   let capMat = null;
   let pane = null;
 
-  scene.add(new THREE.HemisphereLight(0x8aa0d0, 0x101014, 0.9));
-  const sun = new THREE.DirectionalLight(0x9fb8ff, 0.6);
+  scene.add(new THREE.HemisphereLight(0x8aa0d0, 0x1a1410, 0.75));
+  const sun = new THREE.DirectionalLight(0xffe0bd, 0.55);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   scene.add(sun, sun.target);
@@ -62,6 +62,10 @@ export function createView(canvas) {
   const heroViews = new Map();
   const effects = [];
   let chest = null;
+  let entrance = null;
+  let route = null;
+  let routeKey = '';
+  let dust = null;
 
   // Hover marker + arrow preview
   const hover = new THREE.Mesh(
@@ -98,29 +102,59 @@ export function createView(canvas) {
     for (let y = 0; y < grid.h; y++)
       for (let x = 0; x < grid.w; x++) (isFloor(grid, x, y) ? floorTiles : wallTiles).push({ x, y });
 
+    // Floor: one textured stone slab per tile, each turned a random quarter so the pattern doesn't repeat.
     const floor = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(0.98, 0.2, 0.98),
-      new THREE.MeshStandardMaterial({ roughness: 0.95 }),
+      new THREE.BoxGeometry(0.985, 0.2, 0.985),
+      new THREE.MeshStandardMaterial({
+        map: texture('medieval_blocks_03_diff_1k.jpg', true),
+        normalMap: texture('medieval_blocks_03_nor_gl_1k.jpg'),
+        normalScale: new THREE.Vector2(1.1, 1.1),
+        roughness: 0.92,
+      }),
       floorTiles.length
     );
-    wallMat = new THREE.MeshStandardMaterial({ roughness: 0.9, transparent: true, opacity: 1 });
+    wallMat = new THREE.MeshStandardMaterial({
+      map: texture('stone_brick_wall_001_diff_1k.jpg', true),
+      normalMap: texture('stone_brick_wall_001_nor_gl_1k.jpg'),
+      roughness: 0.88,
+      transparent: true,
+      opacity: 1,
+    });
     const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, WALL_H, 1), wallMat, wallTiles.length);
     const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const one = new THREE.Vector3(1, 1, 1);
+    const up = new THREE.Vector3(0, 1, 0);
     const c = new THREE.Color();
     floorTiles.forEach((t, i) => {
-      m.makeTranslation(t.x, -0.1, t.y);
+      q.setFromAxisAngle(up, Math.floor((hash(t.x, t.y) + 0.5) * 4) * (Math.PI / 2));
+      m.compose(new THREE.Vector3(t.x, -0.1, t.y), q, one);
       floor.setMatrixAt(i, m);
-      c.set((t.x + t.y) % 2 ? COLORS.floor : COLORS.floorAlt).offsetHSL(0, 0, hash(t.x, t.y) * 0.03);
+      c.set(0xc9bba6).offsetHSL(0, 0, hash(t.y * 3, t.x) * 0.08);
       floor.setColorAt(i, c);
     });
     wallTiles.forEach((t, i) => {
       const edge = DIRS.some((d) => isFloor(grid, t.x + d.x, t.y + d.y));
-      const h = edge ? 1 : 0.35;
+      const h = edge ? 1 : 0.4;
       m.makeScale(1, h, 1).setPosition(t.x, (WALL_H * h) / 2, t.y);
       walls.setMatrixAt(i, m);
-      c.set(edge ? COLORS.wall : 0x15161b).offsetHSL(0, 0, hash(t.y, t.x) * 0.04);
+      c.set(edge ? 0x9ea3b0 : 0x3a3c46).offsetHSL(0, 0, hash(t.y, t.x) * 0.06);
       walls.setColorAt(i, c);
     });
+
+    // Rough ground around the dungeon so it sits in the world instead of floating in the dark.
+    const groundTex = texLoader.load('./textures/medieval_blocks_03_diff_1k.jpg');
+    groundTex.colorSpace = THREE.SRGBColorSpace;
+    groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping;
+    groundTex.repeat.set((grid.w + 40) / 3, (grid.h + 40) / 3);
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(grid.w + 40, grid.h + 40),
+      new THREE.MeshStandardMaterial({ map: groundTex, color: 0x2c2a30, roughness: 1 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set((grid.w - 1) / 2, -0.205, (grid.h - 1) / 2);
+    ground.receiveShadow = true;
+    levelGroup.add(ground);
     floor.receiveShadow = true;
     walls.castShadow = true;
     walls.receiveShadow = true;
@@ -128,7 +162,15 @@ export function createView(canvas) {
 
     // Neon caps on the walls that touch the floor: keeps the maze readable in the dark.
     const edges = wallTiles.filter((t) => DIRS.some((d) => isFloor(grid, t.x + d.x, t.y + d.y)));
-    capMat = new THREE.MeshStandardMaterial({ color: 0x141b30, emissive: 0x1a3a8c, emissiveIntensity: 0.12, roughness: 0.8 });
+    capMat = new THREE.MeshStandardMaterial({
+      map: texture('stone_brick_wall_001_diff_1k.jpg', true),
+      normalMap: texture('stone_brick_wall_001_nor_gl_1k.jpg'),
+      color: 0x6f7584,
+      emissive: 0x1a3a8c,
+      emissiveIntensity: 0.05,
+      roughness: 0.85,
+      transparent: true,
+    });
     const caps = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.04, 1), capMat, edges.length);
     edges.forEach((t, i) => caps.setMatrixAt(i, m.makeTranslation(t.x, WALL_H + 0.02, t.y)));
     levelGroup.add(caps);
@@ -145,21 +187,10 @@ export function createView(canvas) {
       new THREE.EdgesGeometry(new THREE.PlaneGeometry(paneW, paneH)),
       new THREE.LineBasicMaterial({ color: COLORS.ready, transparent: true, opacity: 0 })
     );
-    // a few diagonal glints so the pane reads as glass
-    const glints = new THREE.Group();
-    for (let i = 0; i < 3; i++) {
-      const g = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.08 + i * 0.05, paneH * 1.4),
-        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })
-      );
-      g.rotation.z = -0.5;
-      g.position.set(-paneW * 0.3 + i * 0.45, 0, 0.01);
-      glints.add(g);
-    }
-    pane.add(sheet, frame, glints);
+    pane.add(sheet, frame);
     pane.position.set(focus.x, paneH / 2 - 0.1, grid.h - 0.5);
     pane.visible = false;
-    pane.userData = { sheet, frame, glints };
+    pane.userData = { sheet, frame };
     levelGroup.add(pane);
     pickMeshes = [walls, floor];
     pickTiles = new Map([
@@ -170,8 +201,8 @@ export function createView(canvas) {
     // Torches on a spread of wall faces
     const edgeWalls = wallTiles.filter((t) => DIRS.some((d) => isFloor(grid, t.x + d.x, t.y + d.y)));
     edgeWalls
-      .filter((t) => (t.x * 3 + t.y * 5) % 7 === 0)
-      .slice(0, 8)
+      .filter((t) => (t.x * 3 + t.y * 5) % 6 === 0)
+      .slice(0, 12)
       .forEach((t) => {
         const d = DIRS.find((d) => isFloor(grid, t.x + d.x, t.y + d.y));
         const torch = makeTorch();
@@ -180,20 +211,27 @@ export function createView(canvas) {
         torches.push(torch);
       });
 
-    // Entrance portal
-    const portal = new THREE.Mesh(
-      new THREE.TorusGeometry(0.38, 0.06, 8, 24),
-      new THREE.MeshStandardMaterial({ color: COLORS.accent, emissive: COLORS.accent, emissiveIntensity: 2 })
-    );
-    portal.position.set(grid.start.x, 0.45, grid.start.y);
-    const portalLight = new THREE.PointLight(COLORS.accent, 4, 4, 2);
-    portalLight.position.copy(portal.position);
-    levelGroup.add(portal, portalLight);
+    // Entrance: stone gate, glowing portal, a beam of light and a label, facing into the dungeon.
+    const inward = DIRS.find((d) => isFloor(grid, grid.start.x + d.x, grid.start.y + d.y)) || DIRS[0];
+    entrance = makeEntrance(inward);
+    entrance.position.set(grid.start.x, 0, grid.start.y);
+    levelGroup.add(entrance);
 
-    // Treasure chest
+    // Treasure chest, with its own label
     chest = makeChest();
     chest.position.set(grid.treasure.x, 0, grid.treasure.y);
+    const goldLabel = makeLabel('YOUR TREASURE', '#ffc247');
+    goldLabel.position.set(0, 1.35, 0);
+    chest.add(goldLabel);
     levelGroup.add(chest);
+
+    // The road the next hero will take, drawn as glowing chevrons (build phase only).
+    routeKey = '';
+    route = makeRoute(levelGroup);
+
+    // Dust drifting through the torchlight
+    dust = makeDust(grid);
+    levelGroup.add(dust);
 
     focus.set((grid.w - 1) / 2, 0, (grid.h - 1) / 2);
     pane.position.x = focus.x;
@@ -227,7 +265,7 @@ export function createView(canvas) {
       lookTarget.set(focus.x, 0, focus.z + 0.3);
     } else if (viewMode === 'side') {
       // Low, from the front: the dungeon reads like a cross-section behind glass.
-      const d = Math.max(grid.h * 1.6, fitW * 1.15) * 1.25 * zoom;
+      const d = Math.max(grid.h * 1.7, fitW * 1.3) * 1.24 * zoom;
       camTarget.set(focus.x, d * 0.42, focus.z + d * 0.92);
       lookTarget.set(focus.x, 0.3, focus.z + 0.6);
     } else {
@@ -278,14 +316,16 @@ export function createView(canvas) {
     wallMat.depthWrite = glass < 0.5;
     wallMat.metalness = glass * 0.3;
     wallMat.roughness = 0.9 - glass * 0.75;
-    capMat.emissiveIntensity = 0.12 + glass * 1.4;
+    // glass tops: mostly see-through with a soft blue glow, so they never hide the floor
+    capMat.opacity = 1 - glass * 0.78;
+    capMat.depthWrite = glass < 0.5;
+    capMat.emissiveIntensity = 0.05 + glass * 0.45;
     capMat.emissive.setHex(glass > 0.5 ? 0x3aa8ff : 0x1a3a8c);
     if (pane) {
       pane.visible = glass > 0.02;
-      const { sheet, frame, glints } = pane.userData;
-      sheet.material.opacity = glass * 0.07;
-      frame.material.opacity = glass * 0.7;
-      glints.children.forEach((g, i) => (g.material.opacity = glass * (0.05 + i * 0.02)));
+      const { sheet, frame } = pane.userData;
+      sheet.material.opacity = glass * 0.06;
+      frame.material.opacity = glass * 0.6;
     }
   }
 
@@ -372,6 +412,19 @@ export function createView(canvas) {
       torch.userData.flame.scale.y = 1 + Math.sin(t * 17 + i) * 0.15;
     }
     if (chest && chest.userData.light.isLight) chest.userData.light.intensity = 6 + Math.sin(t * 2) * 1.2;
+    const now = performance.now() / 1000; // animates even while the game is paused in build
+    if (entrance) entrance.userData.animate(now);
+    if (dust) dust.userData.animate(dt);
+
+    // Predicted hero route: rebuild when traps or memory change, show only while building.
+    if (route) {
+      const key = sim.phase + '|' + sim.traps.map((tr) => `${tr.id}${sim.memory.has(tr.id) ? '!' : ''}`).join(',');
+      if (key !== routeKey) {
+        routeKey = key;
+        route.userData.setPath(sim.phase === 'build' ? [grid.start, ...sim.previewPath()] : []);
+      }
+      route.userData.animate(now);
+    }
 
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i];
@@ -478,6 +531,203 @@ export function createView(canvas) {
   };
 }
 
+// ---- Textures (Poly Haven, CC0 — see README credits) ----
+const texLoader = new THREE.TextureLoader();
+const texCache = {};
+function texture(file, srgb = false) {
+  if (!texCache[file]) {
+    const t = texLoader.load(`./textures/${file}`);
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.anisotropy = 8;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    texCache[file] = t;
+  }
+  return texCache[file];
+}
+
+// Text that always faces the camera and draws on top (entrance / treasure labels).
+function makeLabel(text, color) {
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  const font = '28px "Press Start 2P", monospace';
+  ctx.font = font;
+  const w = Math.ceil(ctx.measureText(text).width) + 40;
+  c.width = w;
+  c.height = 64;
+  const draw = () => {
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.fillStyle = 'rgba(6, 7, 11, 0.78)';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(2, 2, c.width - 4, c.height - 4, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, c.width / 2, c.height / 2 + 2);
+    tex.needsUpdate = true;
+  };
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  draw();
+  document.fonts?.ready.then(draw); // redraw once the pixel font has loaded
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  sprite.scale.set((w / 64) * 0.42, 0.42, 1);
+  sprite.renderOrder = 30;
+  return sprite;
+}
+
+// The heroes' way in: stone gate, swirling portal, light beam, ground rings and a label.
+function makeEntrance(dir) {
+  const g = new THREE.Group();
+  const stone = new THREE.MeshStandardMaterial({
+    map: texture('stone_brick_wall_001_diff_1k.jpg', true),
+    normalMap: texture('stone_brick_wall_001_nor_gl_1k.jpg'),
+    color: 0xb8bdc8,
+    roughness: 0.85,
+  });
+  const gate = new THREE.Group();
+  for (const side of [-1, 1]) {
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.1, 0.22), stone);
+    pillar.position.set(side * 0.44, 0.55, 0);
+    pillar.castShadow = true;
+    gate.add(pillar);
+  }
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.16, 0.26), stone);
+  lintel.position.y = 1.15;
+  lintel.castShadow = true;
+  const portal = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.72, 1.02),
+    new THREE.MeshBasicMaterial({ color: 0x3fa0ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  portal.position.y = 0.53;
+  const swirl = new THREE.Mesh(
+    new THREE.RingGeometry(0.12, 0.3, 24, 1, 0, Math.PI * 1.4),
+    new THREE.MeshBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.8, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  swirl.position.set(0, 0.55, 0.01);
+  gate.add(lintel, portal, swirl);
+  // the gate faces into the dungeon: its opening is across the inward direction
+  gate.rotation.y = Math.atan2(dir.x, dir.y);
+  gate.position.set(-dir.x * 0.32, 0, -dir.y * 0.32);
+
+
+  const rings = [0, 1, 2].map((i) => {
+    const r = new THREE.Mesh(
+      new THREE.RingGeometry(0.36, 0.44, 32),
+      new THREE.MeshBasicMaterial({ color: 0x5ad1ff, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    r.rotation.x = -Math.PI / 2;
+    r.position.y = 0.02 + i * 0.001;
+    return r;
+  });
+  const disc = new THREE.Mesh(
+    new THREE.CircleGeometry(0.46, 32),
+    new THREE.MeshBasicMaterial({ color: 0x0b2a55, transparent: true, opacity: 0.75, depthWrite: false })
+  );
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.y = 0.012;
+
+  const light = new THREE.PointLight(0x3f9bff, 7, 5, 2);
+  light.position.y = 0.9;
+  const label = makeLabel('HEROES ENTER', '#5ad1ff');
+  label.position.y = 1.75;
+
+  g.add(gate, disc, ...rings, light, label);
+  g.userData.animate = (t) => {
+    swirl.rotation.z = -t * 2.4;
+    portal.material.opacity = 0.42 + Math.sin(t * 3) * 0.12;
+    light.intensity = 6 + Math.sin(t * 3) * 1.5;
+    rings.forEach((r, i) => {
+      const p = (t * 0.6 + i / 3) % 1;
+      r.scale.setScalar(0.6 + p * 1.1);
+      r.material.opacity = 0.7 * (1 - p);
+    });
+    label.position.y = 1.75 + Math.sin(t * 2) * 0.05;
+  };
+  return g;
+}
+
+// Glowing chevrons along the predicted route. A pulse runs from the entrance to the treasure.
+function makeRoute(parent) {
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.16, -0.12);
+  shape.lineTo(0, 0.08);
+  shape.lineTo(0.16, -0.12);
+  shape.lineTo(0.16, -0.02);
+  shape.lineTo(0, 0.18);
+  shape.lineTo(-0.16, -0.02);
+  shape.closePath();
+  const geo = new THREE.ShapeGeometry(shape);
+  geo.rotateX(-Math.PI / 2); // lie flat, pointing toward -z
+  const max = 600;
+  const mesh = new THREE.InstancedMesh(
+    geo,
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false }),
+    max
+  );
+  mesh.count = 0;
+  mesh.renderOrder = 5;
+  parent.add(mesh);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  const one = new THREE.Vector3(1, 1, 1);
+  const c = new THREE.Color();
+  let n = 0;
+  mesh.userData.setPath = (path) => {
+    n = Math.min(max, Math.max(0, path.length - 1));
+    for (let i = 0; i < n; i++) {
+      const a = path[i];
+      const b = path[i + 1];
+      q.setFromAxisAngle(up, Math.atan2(-(b.x - a.x), -(b.y - a.y)));
+      m.compose(new THREE.Vector3((a.x + b.x) / 2, 0.025, (a.y + b.y) / 2), q, one);
+      mesh.setMatrixAt(i, m);
+    }
+    mesh.count = n;
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+  mesh.userData.animate = (t) => {
+    if (!n) return;
+    const head = (t * 6) % (n + 6);
+    for (let i = 0; i < n; i++) {
+      const glow = Math.max(0, 1 - Math.abs(i - head) / 3);
+      c.setRGB(0.25 + glow * 0.75, 0.55 + glow * 0.45, 1);
+      mesh.setColorAt(i, c);
+    }
+    mesh.instanceColor.needsUpdate = true;
+  };
+  return mesh;
+}
+
+function makeDust(grid) {
+  const count = 160;
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    pos[i * 3] = Math.random() * grid.w - 0.5;
+    pos[i * 3 + 1] = Math.random() * 2;
+    pos[i * 3 + 2] = Math.random() * grid.h - 0.5;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(
+    geo,
+    new THREE.PointsMaterial({ color: 0xffd9a0, size: 0.04, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })
+  );
+  pts.userData.animate = (dt) => {
+    for (let i = 0; i < count; i++) {
+      pos[i * 3 + 1] += dt * 0.08;
+      pos[i * 3] += Math.sin(pos[i * 3 + 1] * 3 + i) * dt * 0.05;
+      if (pos[i * 3 + 1] > 2) pos[i * 3 + 1] = 0;
+    }
+    geo.attributes.position.needsUpdate = true;
+  };
+  return pts;
+}
+
 // ---- Mesh builders (placeholder art) ----
 
 function hash(x, y) {
@@ -561,16 +811,33 @@ function makeTrap(trap, grid) {
   }
 
   if (trap.type === 'slime') {
-    const goo = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.42, 0.45, 0.04, 16),
-      new THREE.MeshStandardMaterial({ color: 0x5fd35a, emissive: 0x1d6a1a, transparent: true, opacity: 0.8, roughness: 0.2 })
-    );
-    goo.position.y = 0.02;
-    g.add(goo);
+    // Irregular puddle of acid with a few bubbles that swell and pop.
+    const gooMat = new THREE.MeshStandardMaterial({ color: 0x3f9e3a, emissive: 0x0f4a10, emissiveIntensity: 0.8, transparent: true, opacity: 0.82, roughness: 0.15, metalness: 0.1 });
+    const blobs = [
+      [0, 0, 0.34],
+      [0.16, 0.12, 0.2],
+      [-0.17, 0.1, 0.18],
+      [0.05, -0.2, 0.17],
+    ].map(([x, z, r]) => {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.05, 0.035, 18), gooMat);
+      b.position.set(x, 0.018, z);
+      return b;
+    });
+    const bubbleMat = new THREE.MeshStandardMaterial({ color: 0x9cf58f, emissive: 0x2f8a2a, transparent: true, opacity: 0.85, roughness: 0.1 });
+    const bubbles = [0, 1, 2].map((i) => {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), bubbleMat);
+      b.position.set(Math.cos(i * 2.1) * 0.16, 0.04, Math.sin(i * 2.1) * 0.16);
+      return b;
+    });
+    g.add(...blobs, ...bubbles);
     return {
       group: g,
       update(tr, sim, t) {
-        goo.scale.setScalar(1 + Math.sin(t * 3 + tr.id) * 0.04);
+        bubbles.forEach((b, i) => {
+          const p = (t * 0.7 + i / 3 + tr.id * 0.13) % 1;
+          b.scale.setScalar(0.3 + p * 1.1);
+          b.visible = p < 0.92;
+        });
       },
     };
   }

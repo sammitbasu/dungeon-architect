@@ -159,6 +159,35 @@ export function createSim(level) {
       }
     },
 
+    // The route the next hero would take right now (decoys first, then the treasure).
+    // Used to draw the predicted path on the map during the build phase.
+    previewPath() {
+      const out = [];
+      let from = grid.start;
+      const skip = new Set();
+      for (let guard = 0; guard < 8; guard++) {
+        let best = null;
+        let lure = null;
+        for (const t of sim.traps) {
+          if (t.type !== 'decoy' || sim.memory.has(t.id) || skip.has(t.id)) continue;
+          const p = findPath(grid, from, t, sim.pathCost);
+          if (p && (!best || p.length < best.length)) {
+            best = p;
+            lure = t;
+          }
+        }
+        if (!best) {
+          const p = findPath(grid, from, grid.treasure, sim.pathCost);
+          if (p) out.push(...p);
+          return out;
+        }
+        out.push(...best);
+        skip.add(lure.id);
+        from = { x: lure.x, y: lure.y };
+      }
+      return out;
+    },
+
     pathCost(x, y) {
       let c = 0;
       for (const t of sim.traps) {
@@ -281,7 +310,8 @@ export function createSim(level) {
     } else if (trap.type === 'slime') {
       if (HEROES[h.type].slimeImmune) return;
       h.slowT = def.slowTime;
-      learn(trap, h);
+      if (def.dmg) hurt(h, def.dmg, trap);
+      else learn(trap, h);
     } else if (trap.type === 'decoy' && !sim.memory.has(trap.id)) {
       h.pauseT = def.lootTime;
       sim.events.push({ type: 'decoy', hero: h, trap });

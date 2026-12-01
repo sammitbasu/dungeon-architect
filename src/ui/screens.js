@@ -2,6 +2,19 @@
 
 import { fetchTop, submitScore, cleanName, localBest, MODES } from '../net/leaderboard.js';
 import { getSettings, setSetting } from '../settings.js';
+import { TRAPS, TRAP_ORDER, HEROES, HERO_ORDER, dmgLabel, reloadOf } from '../core/defs.js';
+
+const TRAP_ICONS = { spike: '▲', slime: '●', arrow: '➶', pit: '▦', blade: '✶', decoy: '▣' };
+
+// How many hits of a trap a hero takes to die, as shown in the guide.
+function hitsToKill(trap, hero) {
+  const t = TRAPS[trap];
+  const h = HEROES[hero];
+  if (trap === 'decoy') return '–';
+  if (trap === 'slime' && h.slimeImmune) return 'immune';
+  if (t.kills) return h.floats ? 'floats' : '1';
+  return String(Math.ceil(h.hp / t.dmg));
+}
 
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -54,6 +67,7 @@ export function createScreens(root, hooks) {
          <button class="menu-item primary" data-go="campaign"><span>Campaign</span><small>5 levels · learn every trap and hero</small></button>
          <button class="menu-item" data-go="endless"><span>Endless</span><small>Survive as many waves as you can${best('endless') ? ` · best ${best('endless').toLocaleString()}` : ''}</small></button>
          <button class="menu-item" data-go="custom"><span>Custom Dungeon</span><small>Draw your own map, pick the raiders and traps</small></button>
+         <button class="menu-item" data-go="guide"><span>Trap &amp; Hero Guide</span><small>Damage, reload and hits to kill for every trap</small></button>
          <button class="menu-item" data-go="leaderboard"><span>Leaderboard</span><small>Global top scores</small></button>
          <button class="menu-item" data-go="settings"><span>Settings</span><small>Volume, name, fullscreen</small></button>
        </nav>
@@ -133,6 +147,51 @@ export function createScreens(root, hooks) {
     card.appendChild(actionsRow([{ label: 'Back', primary: true, onClick: onBack }]));
   }
 
+  function guide(onBack) {
+    const trapRows = TRAP_ORDER.map((k) => {
+      const t = TRAPS[k];
+      return `<tr>
+        <td><span class="g-icon icon-${k}">${TRAP_ICONS[k]}</span> <strong>${t.name}</strong></td>
+        <td class="num">${t.cost}g</td>
+        <td class="num ${t.kills ? 'kill' : ''}"><strong>${dmgLabel(k)}</strong></td>
+        <td class="num">${k === 'decoy' ? '–' : reloadOf(k) ? reloadOf(k) + 's' : '–'}</td>
+        <td>${t.area}</td>
+        <td>${t.mode === 'active' ? 'Click to fire' : 'Steps on it'}</td>
+      </tr>
+      <tr class="g-desc"><td colspan="6">${t.desc}</td></tr>`;
+    }).join('');
+    const heroHead = HERO_ORDER.map((h) => `<th class="num">${HEROES[h].name}<br><small>${HEROES[h].hp} HP</small></th>`).join('');
+    const killRows = TRAP_ORDER.filter((k) => k !== 'decoy')
+      .map((k) => `<tr><td>${TRAPS[k].name}</td>${HERO_ORDER.map((h) => {
+        const v = hitsToKill(k, h);
+        return `<td class="num ${v === '1' ? 'kill' : isNaN(v) ? 'muted' : ''}">${v}</td>`;
+      }).join('')}</tr>`)
+      .join('');
+    const heroCards = HERO_ORDER.map((h) => {
+      const d = HEROES[h];
+      return `<li><span class="g-dot" style="background:#${d.color.toString(16).padStart(6, '0')}"></span>
+        <div><strong>${d.name}</strong> · ${d.hp} HP · speed ${d.speed} · loot ${d.loot}g<br>
+        <span>${d.ability}</span><br><span class="muted">Tip: ${d.tip}</span></div></li>`;
+    }).join('');
+    open(
+      `<p class="eyebrow">Know your dungeon</p>
+       <h2>Trap &amp; Hero Guide</h2>
+       <div class="guide">
+         <h3>Traps</h3>
+         <table class="g-table"><thead><tr><th>Trap</th><th class="num">Cost</th><th class="num">Damage</th><th class="num">Reload</th><th>Hits</th><th>Trigger</th></tr></thead>
+           <tbody>${trapRows}</tbody></table>
+         <h3>Hits to kill</h3>
+         <table class="g-table g-kill"><thead><tr><th></th>${heroHead}</tr></thead><tbody>${killRows}</tbody></table>
+         <p class="muted small">Endless mode: hero HP grows 16% every wave. Clerics heal 10 HP per second to heroes within 3 tiles.</p>
+         <h3>Heroes</h3>
+         <ul class="g-heroes">${heroCards}</ul>
+       </div>`,
+      { wide: true }
+    );
+    card.appendChild(actionsRow([{ label: 'Back', primary: true, onClick: onBack }]));
+    card.querySelector('.actions button').focus();
+  }
+
   // Asks for a name and posts the score. Resolves when the player is done.
   function submitFlow({ mode, score, waves, title, text }) {
     return new Promise((resolve) => {
@@ -184,6 +243,7 @@ export function createScreens(root, hooks) {
     mainMenu,
     leaderboard,
     settings,
+    guide,
     submitFlow,
     close,
     isOpen: () => !overlay.classList.contains('hidden'),
