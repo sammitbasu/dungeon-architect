@@ -1,0 +1,8 @@
+# Upload only what Vercel needs to build the game; everything else stays local.
+/*
+!/index.html
+!/src
+!/public
+!/package.json
+!/package-lock.json
+!/vite.config.js

@@ -24,3 +24,8 @@ dist/
 
 # Playwright MCP output
 .playwright-mcp/
+
+# Vercel CLI link (machine-specific)
+.vercel
+
+.vercel

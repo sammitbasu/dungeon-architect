@@ -6,6 +6,8 @@ Our entry for the **Pixel Forge MEGA Jam** (theme: **Roles Reversed**). Heroes r
 for its treasure; you lay the traps, spring them at the right moment, and adapt, because every hero
 remembers what hurt them and the next one takes another road.
 
+**Play it now: [gametypeshiet.vercel.app](https://gametypeshiet.vercel.app)**
+
 Browser game, built with three.js. Repo: [sammitbasu/dungeon-architect](https://github.com/sammitbasu/dungeon-architect).
 
 ![Hand-drawn game plan](docs/planning.png)
