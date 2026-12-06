@@ -14,11 +14,12 @@ import { saveLocalBest } from './net/leaderboard.js';
 import { getSettings, setSetting } from './settings.js';
 import { createEngine } from './engine/engine.js';
 import { detectPreset } from './engine/quality.js';
+import { createWorld, loadWorldAssets } from './world/world.js';
 
 const canvas = document.querySelector('#game');
 const engine = createEngine(canvas, getSettings().quality || detectPreset());
 const view = createView(engine);
-view.activate();
+let world = null; // the exterior (title backdrop and prologue), once its assets are in
 
 // ---- Game state ----
 const game = {
@@ -102,10 +103,18 @@ const editor = createEditor(document.querySelector('#editor'), {
 
 // ---- Flow ----
 function showBackdrop() {
-  game.sim = createSim(ENDLESS_LEVEL);
   game.mode = null;
-  view.loadLevel(game.sim);
   hud.show(false);
+  if (world) {
+    game.sim = null;
+    world.setMode('title');
+    world.activate();
+    return;
+  }
+  // Fallback when the world could not load: the dungeon itself.
+  game.sim = createSim(ENDLESS_LEVEL);
+  view.activate();
+  view.loadLevel(game.sim);
 }
 
 function toMenu() {
@@ -140,6 +149,7 @@ function startLevel(mode, arg) {
   }
   game.sim = createSim(game.level);
   game.selected = game.level.traps[0];
+  view.activate();
   view.loadLevel(game.sim);
   hud.clearFloaters();
   hud.showInfo(game.selected);
@@ -467,6 +477,7 @@ function frame(now) {
       if (sim.phase === 'raid') refreshHover();
     }
   }
+  if (world && engine.stage?.scene === world.scene) world.update(dt);
   engine.render(dt);
   requestAnimationFrame(frame);
 }
@@ -476,7 +487,6 @@ function escapeHtml(s) {
 }
 
 // ---- Boot: the world loads behind the title; entering it opens the menu ----
-showBackdrop();
 requestAnimationFrame(frame);
 const title = createTitle(document.querySelector('#title'), {
   onEnter() {
@@ -484,11 +494,24 @@ const title = createTitle(document.querySelector('#title'), {
     toMenu();
   },
 });
-title.setProgress(0.15);
-loadModels(HERO_ORDER).then((types) => {
-  if (types.length) console.info(`Loaded character models: ${types.join(', ')}`);
-  title.ready();
-});
+title.setProgress(0.02);
+const aniso = Math.min(8, engine.renderer.capabilities.getMaxAnisotropy());
+Promise.all([loadWorldAssets((p) => title.setProgress(0.02 + p * 0.88), aniso), loadModels(HERO_ORDER)])
+  .then(async ([assets, types]) => {
+    if (types.length) console.info(`Loaded character models: ${types.join(', ')}`);
+    world = createWorld(engine, assets);
+    showBackdrop();
+    title.setProgress(0.95);
+    // compile every shader now, so the first frames after Enter don't stutter
+    await engine.renderer.compileAsync(world.scene, world.camera).catch(() => {});
+    title.setProgress(1);
+    title.ready();
+  })
+  .catch((err) => {
+    console.error('The world could not load; showing the dungeon instead.', err);
+    showBackdrop();
+    title.ready();
+  });
 
 // Dev-only handle for playtesting from the console.
 if (import.meta.env.DEV) {
@@ -499,6 +522,9 @@ if (import.meta.env.DEV) {
     },
     view,
     engine,
+    get world() {
+      return world;
+    },
     startLevel,
     toMenu,
     tileToScreen: (x, y, h = 0) => view.toScreen(x, y, h),
