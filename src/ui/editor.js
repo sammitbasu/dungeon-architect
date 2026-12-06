@@ -6,6 +6,7 @@ import { parseMap } from '../core/grid.js';
 import { findPath } from '../core/pathfind.js';
 import { LEVELS } from '../data/levels.js';
 import { loadJSON, saveJSON } from '../settings.js';
+import { wireRange } from './range.js';
 
 const SIZES = { small: [15, 9], medium: [19, 11], large: [23, 13] };
 const TOOLS = [
@@ -257,6 +258,7 @@ export function createEditor(root, { onPlay, onBack, onInteract }) {
     grid.addEventListener('pointerup', () => (painting = false));
     grid.addEventListener('pointercancel', () => (painting = false));
 
+    wireRange($('.ed-gold'));
     $('.ed-gold').addEventListener('input', (e) => {
       draft.gold = Number(e.target.value);
       $('.gold-out').textContent = draft.gold;

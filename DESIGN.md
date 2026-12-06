@@ -22,7 +22,7 @@ and quiet so the moonlit forest and the cyan gate read first.
 | `--hair` / `--hair-hi` | gold at 30% / 75% | hairline frames, hover |
 | `--gold` / `--gold-hi` | `#c9a25a` / `#e9cf94` | labels, primary actions, focus |
 | `--gold-ink` | `#1a1408` | text on gold |
-| `--text` / `--muted` / `--faint` | `#ece6d8` / `#a8a191` / `#6f6a5e` | prose, secondary, hints |
+| `--text` / `--muted` / `--faint` | `#ece6d8` / `#a8a191` / `#847e70` | prose, secondary, hints (faint is 4.7:1 on basalt, AA) |
 | `--cyan` | `#8fdcea` | the Monolith's light: Codex notices, gate, slits |
 | `--blood` / `--blood-deep` | `#e0545c` / `#a3262f` | VAEL's voice, danger, the name field |
 | `--acid` | `#9ccf6e` | slime and poison in the dungeon |
@@ -52,6 +52,17 @@ Narration is `--text` mixed 80% with `--muted`, italic. VAEL's lines and name ar
 - **Objective** (top left): gold "OBJECTIVE" kicker over italic prose. **Notice** (top right):
   cyan Cinzel caps, fades after ~3.6s. **Interact prompt**: gold `kbd` chip + Cinzel caps label.
 - **Stamina:** a thin bar that appears only while recovering; turns warning-red under 25%.
+- **Crosshair:** while pointer lock hides the cursor and you are walking, four 7px gold hairlines
+  around a 3px diamond at screen centre (the over-the-shoulder aim point), with a dark edge.
+  Hidden in scenes, menus and pauses.
+- **Card actions:** one or two sit in a row; three or more (pause, results) stack as a list with
+  the primary first, all labels on one edge.
+- **Sliders:** a 2px hairline filled gold to the value (`--v`, set by `src/ui/range.js`) and a
+  12px diamond thumb.
+- **Segmented choices** (`.seg`, editor tools): Cinzel caps chips, gold border when on.
+- **Raider chips** (editor): dark slabs marked with the class's diamond, as in the Codex; a
+  blood border on hover means "remove".
+- **Prices** use the body face ("30g"), since Cinzel has no lowercase.
 - **Fades** to black for cuts (`.fade-black`), act cards on black.
 
 ## Motion

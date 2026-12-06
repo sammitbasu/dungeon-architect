@@ -267,6 +267,11 @@ export function createView(engine) {
       camTarget.set(focus.x, dist * 0.95, focus.z + dist * 0.32);
       lookTarget.set(focus.x, 0, focus.z + 0.2);
     }
+    // Fog follows the framing: a tall, narrow window pulls the camera back, and fixed fog
+    // distances would swallow the whole level.
+    const span = camTarget.distanceTo(lookTarget);
+    scene.fog.near = span * 0.85;
+    scene.fog.far = span * 1.95;
     if (snap) {
       camera.position.copy(camTarget);
       lookNow.copy(lookTarget);
@@ -556,7 +561,7 @@ function makeLabel(text, color) {
   c.height = 64;
   const draw = () => {
     ctx.clearRect(0, 0, c.width, c.height);
-    ctx.fillStyle = 'rgba(8, 9, 12, 0.82)';
+    ctx.fillStyle = 'rgba(8, 9, 12, 0.96)'; // near-opaque, so route chevrons don't show through the words
     ctx.fillRect(2, 8, c.width - 4, c.height - 16);
     ctx.strokeStyle = 'rgba(201, 162, 90, 0.6)';
     ctx.lineWidth = 1.5;
@@ -581,7 +586,7 @@ function makeLabel(text, color) {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   draw();
-  document.fonts?.ready.then(draw); // redraw once the pixel font has loaded
+  document.fonts?.ready.then(draw); // redraw once Cinzel has loaded
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
   sprite.scale.set((w / 64) * 0.42, 0.42, 1);
   sprite.renderOrder = 30;

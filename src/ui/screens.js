@@ -6,6 +6,7 @@ import { TRAPS, TRAP_ORDER, HEROES, HERO_ORDER, dmgLabel, reloadOf } from '../co
 import { icon, TRAP_ICON } from './icons.js';
 import { menuItems } from './menu.js';
 import { QUALITY_ORDER, QUALITY_PRESETS } from '../engine/quality.js';
+import { wireRange } from './range.js';
 
 // How many hits of a trap a hero takes to die, as shown in the guide.
 function hitsToKill(trap, hero) {
@@ -92,7 +93,7 @@ export function createScreens(root, hooks) {
              .join('')}
          </div>
          <div class="board">${body}</div>
-         <p class="muted small">Your best here: ${localBest(mode).toLocaleString()}</p>`,
+         <p class="muted small">${localBest(mode) ? `Your best here: ${localBest(mode).toLocaleString()}` : 'No score of yours here yet.'}</p>`,
         { wide: true }
       );
     render(`<p class="muted">Loading…</p>`);
@@ -136,14 +137,17 @@ export function createScreens(root, hooks) {
        <label class="field"><span>Music volume</span><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-k="music"></label>
        <label class="field"><span>Effects volume</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-k="sfx"></label>
        <label class="field"><span>Leaderboard name</span><input type="text" maxlength="16" value="${esc(s.name)}" data-k="name" placeholder="Your dungeon's name"></label>
-       <button class="btn-ghost fs-toggle">Toggle fullscreen <kbd>F</kbd></button>`
+       <div class="field" role="group" aria-labelledby="d-label"><span id="d-label">Display</span>
+         <div class="seg"><button class="fs-toggle">Fullscreen <kbd>F</kbd></button></div>
+       </div>`
     );
-    card.querySelectorAll('input[type=range]').forEach((el) =>
+    card.querySelectorAll('input[type=range]').forEach((el) => {
+      wireRange(el);
       el.addEventListener('input', () => {
         setSetting(el.dataset.k, Number(el.value));
         if (el.dataset.k === 'music') hooks.onMusicVolume(Number(el.value));
-      })
-    );
+      });
+    });
     const name = card.querySelector('input[type=text]');
     name.addEventListener('input', () => setSetting('name', cleanName(name.value)));
     card.querySelector('.fs-toggle').addEventListener('click', hooks.toggleFullscreen);

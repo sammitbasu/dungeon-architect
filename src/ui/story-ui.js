@@ -11,6 +11,7 @@ export function createStoryUI(root) {
     <div class="notice hidden" aria-live="polite"></div>
     <div class="interact hidden"></div>
     <div class="stamina hidden" aria-hidden="true"><i></i></div>
+    <div class="crosshair hidden" aria-hidden="true"></div>
     <div class="dialogue hidden" role="dialog" aria-live="polite">
       <div class="who"></div>
       <div class="line"></div>
@@ -31,6 +32,8 @@ export function createStoryUI(root) {
   const cont = $('.cont');
   const fadeEl = $('.fade-black');
   const card = $('.act-card');
+  const crosshair = $('.crosshair');
+  let aiming = false;
 
   let typing = null; // { full, shown, speed }
   let name = '';
@@ -129,6 +132,12 @@ export function createStoryUI(root) {
       stamina.style.setProperty('--s', (value / 100).toFixed(3));
       stamina.classList.toggle('low', value < 25);
     },
+    // The aim point while the mouse is captured: pointer lock hides the cursor.
+    crosshair(on) {
+      if (on === aiming) return;
+      aiming = on;
+      crosshair.classList.toggle('hidden', !on);
+    },
     fade(on, ms = 1400) {
       fadeEl.style.transitionDuration = `${ms}ms`;
       fadeEl.classList.toggle('on', on);
@@ -147,6 +156,7 @@ export function createStoryUI(root) {
       this.objective(null);
       this.prompt(null);
       this.stamina(100, false);
+      this.crosshair(false);
       card.classList.add('hidden');
     },
   };

@@ -573,6 +573,8 @@ function frame(now) {
     else if (player && world.mode === 'play') player.update(dt);
     world.update(dt);
   }
+  // A crosshair stands in for the cursor while it is captured and you are walking.
+  storyUI.crosshair(Boolean(game.mode === 'prologue' && player?.control && input.locked && !prologue?.paused));
   engine.render(dt);
   requestAnimationFrame(frame);
 }
@@ -592,8 +594,7 @@ const title = createTitle(document.querySelector('#title'), {
 title.setProgress(0.02);
 const aniso = Math.min(8, engine.renderer.capabilities.getMaxAnisotropy());
 Promise.all([loadWorldAssets((p) => title.setProgress(0.02 + p * 0.88), aniso), loadModels(HERO_ORDER)])
-  .then(async ([assets, types]) => {
-    if (types.length) console.info(`Loaded character models: ${types.join(', ')}`);
+  .then(async ([assets]) => {
     world = createWorld(engine, assets);
     showBackdrop();
     title.setProgress(0.95);
