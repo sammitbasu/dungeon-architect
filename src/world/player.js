@@ -112,7 +112,7 @@ function mantleGeometry() {
 }
 
 // cloth / sheen: linear RGB; lantern: candela of the carried light
-export function buildFigure({ name = 'player', cloth = [0.028, 0.03, 0.034], sheen = [0.1, 0.11, 0.13], lantern: lanternPower = 7 } = {}) {
+export function buildFigure({ name = 'player', cloth = [0.028, 0.03, 0.034], sheen = [0.045, 0.05, 0.06], lantern: lanternPower = 7 } = {}) {
   const group = new THREE.Group();
   group.name = name;
 

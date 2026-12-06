@@ -87,6 +87,10 @@ export function createPrologue({ world, player, input, ui, name = '', onDone, on
     const d = createDialogue(lines, flags);
     while (!d.done) {
       const line = d.current;
+      if (line.before && cues[line.before]) {
+        ui.hideLine();
+        await cues[line.before](); // what the line describes happens first
+      }
       ui.say(line, line.choices || line.input ? '' : 'E  ·  continue');
       if (line.input === 'name') {
         await waitUntil(() => !ui.typing);
@@ -122,7 +126,10 @@ export function createPrologue({ world, player, input, ui, name = '', onDone, on
     ui.prompt(null);
     player.setControl(false);
     if (beat.cinematic === 'reveal') await revealShot();
-    if (beat.cinematic === 'gate') await gateSetup();
+    if (beat.cinematic === 'gate') {
+      ui.objective(null);
+      await gateSetup();
+    }
     else rook.faceTo(player.position);
     // Turn to what the scene is about, and Rook steps in beside it, so both are in frame.
     const focus = beat.lore ? props.stones[beat.lore]?.group.position : beat.id === 'camp' ? camp.position : null;

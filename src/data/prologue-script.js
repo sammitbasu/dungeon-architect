@@ -4,6 +4,7 @@
 // kind: 'scene' stops the player and waits for each line; 'bark' plays while you walk.
 // A walk-in beat you go around still plays once you're past it, unless it is optional.
 // A line with who 'VAEL' is the Heart (shown in red); no who is the narrator.
+// cue: a staged moment played after the line; before: one played before the line shows.
 
 import { pathX, ZONES, GATE, LANDMARKS } from '../world/terrain.js';
 
@@ -140,7 +141,7 @@ export const PROLOGUE_BEATS = [
       { text: 'The doors stand open. Inside, on a plinth of black glass, a stone the size of a heart beats with cold light.' },
       { who: 'Rook', text: 'There. The Lodestone. Enough to buy a city.' },
       { who: 'Rook', text: 'Hold the door, {name}. I’ll fetch it.', cue: 'rook-takes' },
-      { text: 'The light goes out. Then every light goes out.', cue: 'dark' },
+      { text: 'The light goes out. Then every light goes out.', before: 'dark' },
       { who: 'Rook', text: 'I’m sorry. The Company only pays for one.', cue: 'rook-runs' },
       { text: 'The stone under your feet opens like a mouth.', cue: 'fall' },
     ],
