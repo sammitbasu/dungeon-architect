@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- Renders docs/storyline.excalidraw with Excalidraw's own exporter, for docs/storyline.png.
+     Open with the dev server running: http://localhost:5173/scripts/storyline-render.html -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Storyline render</title>
+    <style>
+      html, body { margin: 0; background: #fff; }
+      #out svg { display: block; width: 100%; height: auto; }
+      #status { font: 14px sans-serif; position: fixed; top: 4px; right: 8px; color: #555; }
+    </style>
+  </head>
+  <body>
+    <div id="out"></div>
+    <div id="status">rendering…</div>
+    <script type="module">
+      import utils from 'https://esm.sh/@excalidraw/utils@0.1.2';
+      const { exportToSvg } = utils;
+      const status = document.getElementById('status');
+      try {
+        const data = await (await fetch('/docs/storyline.excalidraw')).json();
+        const svg = await exportToSvg({
+          elements: data.elements,
+          appState: { ...data.appState, exportBackground: true, exportPadding: 40, exportWithDarkMode: false },
+          files: data.files || {},
+        });
+        document.getElementById('out').appendChild(svg);
+        await document.fonts.ready;
+        status.textContent = '';
+        window.__rendered = { w: svg.getAttribute('width'), h: svg.getAttribute('height') };
+      } catch (err) {
+        status.textContent = 'failed: ' + err.message;
+        window.__rendered = { error: String(err) };
+      }
+    </script>
+  </body>
+</html>
