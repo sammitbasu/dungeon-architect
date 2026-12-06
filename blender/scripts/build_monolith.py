@@ -176,9 +176,14 @@ def build():
     detail.append(box('gateL', -28, -24, -6, 0.5, 0, 34, concrete, coll, bevel=0.2))
     detail.append(box('gateR', -10, -6, -6, 0.5, 0, 34, concrete, coll, bevel=0.2))
     detail.append(box('lintel', -28, -6, -6, 0.5, 30, 34, concrete, coll, bevel=0.2))
-    # steps up to the gate
-    for s in range(6):
-        detail.append(box(f'step{s}', -30 + s * 0.2, -4 - s * 0.2, -18 + s * 2, 0, -2, 0 + s * 0.6 - 1.8, concrete_dark, coll))
+    # the plinth is notched between the gate pillars, and a landing at the waterline meets the
+    # causeway, so the walk ends level with the threshold
+    cut(P, -24, -10, -9, 0.5, 0, 7, coll)
+    detail.append(box('landing', -32, -2, -24, -8, -2.2, 0, concrete_dark, coll))
+    for s in range(3):  # steps falling away into the water either side of the landing
+        for side in (-1, 1):
+            x0, x1 = (-32 - (s + 1) * 1.6, -32 - s * 1.6) if side < 0 else (-2 + s * 1.6, -2 + (s + 1) * 1.6)
+            detail.append(box(f'step{s}_{side}', x0, x1, -24 + s, -8, -2.2, -0.45 * (s + 1), concrete_dark, coll))
     # railings along roof edges and the crown
     for (x0, x1, y, z) in [(-46, 10, 10.5, 126), (14, 52, 7.5, 136), (16, 44, 18.5, 158)]:
         n = int((x1 - x0) / 2.5)

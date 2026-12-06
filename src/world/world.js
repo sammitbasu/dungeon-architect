@@ -100,7 +100,7 @@ export function createWorld(engine, assets) {
     sky.follow(camera.position);
     forest.update(camera.position);
     gorge.update(camera.position);
-    monolith.update(time);
+    monolith.update(time, dt);
     fireflies.update(camera.position);
   }
 
@@ -137,6 +137,9 @@ export function createWorld(engine, assets) {
     heart: monolith.heart,
     colliders: forest.colliders,
     counts: forest.counts,
+    monolith,
+    assets,
+    setPower: (k) => monolith.setPower(k),
     setMode(m) {
       mode = m;
     },

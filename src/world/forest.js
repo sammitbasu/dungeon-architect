@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { partsOf } from './assets.js';
 import { createLodLayer } from './instancing.js';
-import { scatter, terrainHeight, distToPath, gorgeAmount, gorgeHalfWidth, pathX, ZONES, START, rng } from './terrain.js';
+import { scatter, terrainHeight, distToPath, gorgeAmount, gorgeHalfWidth, pathX, ZONES, START, rng, landmarkClear } from './terrain.js';
 import { withWind } from './shaders.js';
 
 const TREE_KINDS = ['a', 'b', 'c'];
@@ -21,6 +21,7 @@ function prepFoliage(material) {
 // Where trees may stand: the forest before the ridge, and the plateau above the gorge walls.
 export function treeAllowed(x, z) {
   if (Math.hypot(x - START.x, z - START.z) < 9) return false; // the waking clearing
+  if (!landmarkClear(x, z)) return false;
   if (z > ZONES.ridge + 10) return true;
   const off = Math.abs(x - pathX(z));
   if (gorgeAmount(z) < 0.08 && z > ZONES.descentStart) return off > 14; // the overlook stays open ahead
@@ -107,7 +108,7 @@ export function createForest(assets, preset) {
     const list = scatter(30 + di, { x0: -110, x1: 110, z0: ZONES.descentStart + 5, z1: 140 }, def.density * preset.grassDensity, def.avoid);
     for (const s of list) {
       if (Math.abs(s.x - pathX(s.z)) > 95 || onSlope(s.x, s.z, 0.6)) continue;
-      if (Math.hypot(s.x - START.x, s.z - START.z) < 3.5) continue;
+      if (Math.hypot(s.x - START.x, s.z - START.z) < 3.5 || !landmarkClear(s.x, s.z)) continue;
       const v = base + Math.floor(s.kind * def.nodes.length);
       const [a, b] = def.scale;
       plantItems.push({ x: s.x, y: terrainHeight(s.x, s.z) - 0.05, z: s.z, rot: s.rot, scale: a + (s.scale - 0.75) * 2 * (b - a), variant: v });
@@ -129,7 +130,7 @@ export function createForest(assets, preset) {
   const rockItems = [];
   const r = rng(77);
   for (const s of scatter(41, { x0: -160, x1: 160, z0: ZONES.descentStart, z1: 160 }, 0.0045, 3.2)) {
-    if (!treeAllowed(s.x, s.z) && s.z < ZONES.ridge) continue;
+    if ((!treeAllowed(s.x, s.z) && s.z < ZONES.ridge) || !landmarkClear(s.x, s.z)) continue;
     const debris = s.kind > 0.7;
     const v = debris ? rockNodes.length + Math.floor(r() * debrisNodes.length) : Math.floor(s.kind / 0.7 * rockNodes.length);
     const big = debris && debrisNodes[v - rockNodes.length] === 'boulder_01' ? 1.6 : 1;
@@ -139,7 +140,8 @@ export function createForest(assets, preset) {
   for (let z = ZONES.descentStart + 6; z > ZONES.descentEnd - 10; z -= 6 + r() * 5) {
     for (const side of [-1, 1]) {
       const off = 7.5 + r() * 6 + (gorgeHalfWidth(z) - 18) * 0.55;
-      const x = pathX(z) + side * off;
+      const lip = z > ZONES.descentStart - 10 ? 6 : 0; // keep the overlook clear for the reveal
+      const x = pathX(z) + side * (off + lip);
       rockItems.push({ x, y: terrainHeight(x, z) - 1.2, z, rot: r() * Math.PI * 2, scale: 1.8 + r() * 2.4, variant: faceBase + (r() > 0.5 ? 1 : 0), tilt: [(r() - 0.5) * 0.3, (r() - 0.5) * 0.3] });
     }
   }

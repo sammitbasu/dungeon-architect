@@ -16,6 +16,21 @@ export const ZONES = {
 };
 
 export const WATER_LEVEL = -21.6;
+
+// Story places beside the path (dx: metres to the side). Trees and undergrowth keep clear.
+export const LANDMARKS = {
+  camp: { z: -122, dx: 6.5, clear: 7 },
+  stones: [
+    { id: 'architects', z: -46, dx: 6, clear: 3 },
+    { id: 'maren', z: -168, dx: -6, clear: 3 },
+    { id: 'heart', z: -296, dx: 5, clear: 3 },
+  ],
+};
+
+export function landmarkClear(x, z) {
+  const all = [LANDMARKS.camp, ...LANDMARKS.stones];
+  return all.every((l) => Math.hypot(x - (pathX(l.z) + l.dx), z - l.z) > l.clear);
+}
 const FLOOR = -21;
 
 // Path height keys (z, h), interpolated with a cosine ease so slopes stay walkable.

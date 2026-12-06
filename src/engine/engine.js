@@ -15,12 +15,11 @@ import {
   ToneMappingEffect,
   ToneMappingMode,
   GodRaysEffect,
-  HueSaturationEffect,
-  BrightnessContrastEffect,
   BlendFunction,
   KernelSize,
 } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
+import { GradeEffect } from './grade.js';
 import { QUALITY_PRESETS } from './quality.js';
 
 export function createEngine(canvas, qualityName = 'medium') {
@@ -99,8 +98,7 @@ export function createEngine(canvas, qualityName = 'medium') {
     }
     effects.push(new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }));
     // Colour grade: a touch of contrast and desaturation reads as "film", not "game".
-    effects.push(new BrightnessContrastEffect({ brightness: opts.brightness ?? 0, contrast: opts.contrast ?? 0.08 }));
-    effects.push(new HueSaturationEffect({ saturation: opts.saturation ?? -0.08 }));
+    effects.push(new GradeEffect({ brightness: opts.brightness ?? 0, contrast: opts.contrast ?? 0.08, saturation: opts.saturation ?? -0.08 }));
     const vignette = new VignetteEffect({ offset: 0.3, darkness: opts.vignette ?? 0.62 });
     effects.push(vignette);
     const grain = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: true });

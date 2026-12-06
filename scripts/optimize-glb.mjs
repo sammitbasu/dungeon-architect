@@ -9,6 +9,9 @@ const args = process.argv.slice(2);
 const files = args.filter((a) => a.endsWith('.glb'));
 const sizeAt = args.indexOf('--size');
 const size = sizeAt >= 0 ? args[sizeAt + 1] : '1024';
+// --keep-empties: keep empty marker nodes (the Monolith's Gate, Heart and beam emitters),
+// which pruning would otherwise drop.
+const prune = args.includes('--keep-empties') ? 'false' : 'true';
 const bin = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 
 for (const file of files) {
@@ -26,6 +29,7 @@ for (const file of files) {
       '--instance', 'false',
       '--flatten', 'false',
       '--palette', 'false',
+      '--prune', prune,
     ],
     { stdio: 'inherit', shell: process.platform === 'win32' }
   );

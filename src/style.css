@@ -330,6 +330,11 @@ kbd {
   text-align: center; pointer-events: none; transition: opacity 0.4s ease-out;
 }
 .dialogue.hidden { opacity: 0; }
+/* a soft dark pool behind the words, so a line reads over lantern-lit ground or the sky */
+.dialogue::before {
+  content: ""; position: absolute; inset: -48px -12vw -36px; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(3, 4, 6, 0.72), rgba(3, 4, 6, 0.42) 55%, transparent);
+}
 .dialogue .who { font-family: var(--display); font-size: 13px; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase; color: var(--gold); margin-bottom: 8px; }
 .dialogue .line { font-size: clamp(21px, 1.7vw, 27px); line-height: 1.4; text-shadow: 0 2px 14px #000, 0 0 3px #000; text-wrap: balance; }
 .dialogue.vael .who, .dialogue.vael .line { color: var(--blood); }
@@ -348,8 +353,46 @@ kbd {
   font-style: italic; font-size: 18px; color: var(--text); text-shadow: 0 1px 10px #000;
 }
 .objective b { display: block; font-family: var(--display); font-style: normal; font-size: 11px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); margin-bottom: 2px; }
-.fade-black { position: fixed; inset: 0; z-index: 8; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.4s ease-in-out; }
+.fade-black { position: fixed; inset: 0; z-index: 3; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.4s ease-in-out; }
 .fade-black.on { opacity: 1; }
+.notice {
+  position: fixed; top: 22px; right: 26px; z-index: 3; pointer-events: none;
+  font: 600 12px/1 var(--display); letter-spacing: 0.22em; text-transform: uppercase; color: var(--cyan);
+  text-shadow: 0 1px 10px #000; transition: opacity 0.6s var(--ease-out);
+}
+.notice.hidden { opacity: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.objective.hidden { opacity: 0; }
+.objective { transition: opacity 0.6s var(--ease-out); }
+.dialogue { z-index: 5; }
+.dialogue.narrator .line { font-style: italic; color: color-mix(in srgb, var(--text) 80%, var(--muted)); }
+.dialogue .choices[hidden] { display: none; }
+.dialogue .choices button { font-family: var(--body); }
+.name-form { display: flex; gap: 8px; justify-content: center; }
+.name-form input {
+  font: 600 22px/1 var(--display); letter-spacing: 0.08em; text-align: center; width: 12em; padding: 10px 14px;
+  color: var(--text); background: rgba(10, 11, 15, 0.86); border: 1px solid var(--blood-deep); outline: none;
+}
+.name-form input:focus-visible { border-color: var(--blood); box-shadow: 0 0 0 3px rgba(224, 84, 92, 0.18); }
+.dialogue.vael .choices button:hover, .dialogue.vael .choices button:focus-visible { border-color: var(--blood); color: var(--text); }
+.interact kbd {
+  display: inline-grid; place-items: center; min-width: 26px; height: 26px; margin-right: 8px; padding: 0 6px;
+  font: 600 13px/1 var(--display); color: var(--gold-ink); background: var(--gold-hi); border-radius: 3px;
+}
+.stamina {
+  position: fixed; left: 50%; bottom: 4.5vh; z-index: 3; width: 220px; height: 3px; transform: translateX(-50%);
+  background: rgba(236, 230, 216, 0.12); pointer-events: none; transition: opacity 0.5s;
+}
+.stamina i { position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--s, 1)); background: var(--gold); }
+.stamina.low i { background: var(--blood); }
+.stamina.hidden { opacity: 0; }
+.act-card {
+  position: fixed; inset: 0; z-index: 6; display: grid; place-content: center; gap: 10px; text-align: center;
+  pointer-events: none; transition: opacity 0.9s var(--ease-out);
+}
+.act-card.hidden { opacity: 0; }
+.act-card .act { font: 600 13px/1 var(--display); letter-spacing: 0.42em; text-transform: uppercase; color: var(--gold); }
+.act-card .act-title { font: 400 clamp(40px, 6vw, 84px)/1.05 var(--display); letter-spacing: 0.04em; color: var(--text); text-shadow: 0 4px 40px #000; }
 
 /* ---- Editor ---- */
 .ed { min-height: 100%; display: grid; grid-template-rows: auto 1fr auto; gap: 18px; padding: 20px clamp(16px, 3vw, 36px); }

@@ -15,11 +15,85 @@ import { getSettings, setSetting } from './settings.js';
 import { createEngine } from './engine/engine.js';
 import { detectPreset } from './engine/quality.js';
 import { createWorld, loadWorldAssets } from './world/world.js';
+import { createInput } from './world/input.js';
+import { createPlayer } from './world/player.js';
+import { createPrologue } from './story/prologue.js';
+import { loadStory, saveStory, clearStory, storySummary } from './story/save.js';
+import { createStoryUI } from './ui/story-ui.js';
 
 const canvas = document.querySelector('#game');
 const engine = createEngine(canvas, getSettings().quality || detectPreset());
 const view = createView(engine);
 let world = null; // the exterior (title backdrop and prologue), once its assets are in
+let player = null; // the wanderer, created the first time the world is walked
+let prologue = null; // the running Prologue, if any
+const input = createInput(canvas);
+const storyUI = createStoryUI(document.querySelector('#story'));
+
+// Walk the exterior: the player takes the camera from the title drift.
+function walkWorld() {
+  if (!world) return null;
+  screens.close();
+  hud.show(false);
+  game.sim = null;
+  world.activate();
+  world.setMode('play');
+  if (!player) player = createPlayer(world, input);
+  player.object.visible = true;
+  player.place(world.spawn, { x: world.spawn.x, z: world.spawn.z - 30 });
+  input.setEnabled(true);
+  player.setControl(true);
+  return player;
+}
+
+// ---- The Prologue: the Ashwood, the gate, the binding ----
+function startPrologue() {
+  if (!world) {
+    // no 3D world on this device: straight to Act I
+    saveStory({ prologueDone: true, level: 0 });
+    startLevel('campaign', 0);
+    return;
+  }
+  clearStory();
+  saveStory({ prologueDone: false });
+  walkWorld();
+  game.mode = 'prologue';
+  player.setControl(false);
+  input.requestLock();
+  playMusic('music-menu');
+  prologue = createPrologue({
+    world,
+    player,
+    input,
+    ui: storyUI,
+    name: getSettings().name,
+    onPause: pausePrologue,
+    onDone({ flags, name, codex }) {
+      prologue = null;
+      input.setEnabled(false);
+      player.object.visible = false;
+      setSetting('name', name);
+      setSetting('seenPrologue', true);
+      saveStory({ prologueDone: true, level: 0, levelName: LEVELS[0].name, mercy: flags.mercy, dread: flags.dread, name, codex });
+      game.campaignScore = 0;
+      startLevel('campaign', 0);
+    },
+  });
+}
+
+function pausePrologue() {
+  const actions = [{ label: 'Resume', primary: true, onClick: () => prologue?.resume() }];
+  if (getSettings().seenPrologue) actions.push({ label: 'Skip the prologue', onClick: () => prologue?.skip() });
+  actions.push({ label: 'Quit to menu', onClick: quitPrologue });
+  screens.showCard(`<h2>Paused</h2><p class="sub">Prologue · The Ashwood</p><p class="muted">Click Resume to take the mouse back. WASD to move, Shift to run, E to read and talk.</p>`, actions);
+}
+
+function quitPrologue() {
+  prologue?.abort();
+  prologue = null;
+  input.setEnabled(false);
+  toMenu();
+}
 
 // ---- Game state ----
 const game = {
@@ -107,6 +181,8 @@ function showBackdrop() {
   hud.show(false);
   if (world) {
     game.sim = null;
+    if (player) player.object.visible = false;
+    storyUI.clear();
     world.setMode('title');
     world.activate();
     return;
@@ -124,10 +200,15 @@ function toMenu() {
   hud.show(false);
   hud.clearFloaters();
   playMusic('music-menu');
+  const save = loadStory();
   screens.mainMenu((where) => {
-    if (where === 'newgame' || where === 'continue') {
-      game.campaignScore = 0;
-      startLevel('campaign', 0);
+    if (where === 'newgame') startPrologue();
+    else if (where === 'continue') {
+      if (!save?.prologueDone) startPrologue();
+      else {
+        game.campaignScore = 0;
+        startLevel('campaign', Math.min(LEVELS.length - 1, save.level || 0));
+      }
     } else if (where === 'endless') startLevel('endless', ENDLESS_LEVEL);
     else if (where === 'custom') {
       screens.close();
@@ -135,7 +216,7 @@ function toMenu() {
     } else if (where === 'leaderboard') screens.leaderboard('endless');
     else if (where === 'codex') screens.guide(toMenu);
     else if (where === 'settings') screens.settings(toMenu);
-  });
+  }, storySummary(save));
 }
 
 // startLevel('campaign', index) | ('endless', level) | ('custom', level)
@@ -445,7 +526,17 @@ async function onWin() {
       `<h2>No one gets the gold.</h2>
        <p class="sub">Level cleared · score ${game.campaignScore.toLocaleString()}</p>
        <p>Gold you didn't spend counts toward your score. The guild is sending more.</p>`,
-      [{ label: 'Next level', primary: true, onClick: () => startLevel('campaign', game.levelIndex + 1) }]
+      [
+        {
+          label: 'Next level',
+          primary: true,
+          onClick: () => {
+            const next = game.levelIndex + 1;
+            saveStory({ prologueDone: true, level: next, levelName: LEVELS[next].name });
+            startLevel('campaign', next);
+          },
+        },
+      ]
     );
     return;
   }
@@ -477,7 +568,11 @@ function frame(now) {
       if (sim.phase === 'raid') refreshHover();
     }
   }
-  if (world && engine.stage?.scene === world.scene) world.update(dt);
+  if (world && engine.stage?.scene === world.scene) {
+    if (prologue) prologue.update(dt);
+    else if (player && world.mode === 'play') player.update(dt);
+    world.update(dt);
+  }
   engine.render(dt);
   requestAnimationFrame(frame);
 }
@@ -525,6 +620,10 @@ if (import.meta.env.DEV) {
     get world() {
       return world;
     },
+    get player() {
+      return player;
+    },
+    walk: walkWorld,
     startLevel,
     toMenu,
     tileToScreen: (x, y, h = 0) => view.toScreen(x, y, h),

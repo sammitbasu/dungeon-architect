@@ -13,6 +13,9 @@ float mn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 float mfbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += mn(p) * a; p *= 2.03; a *= 0.5; } return s; }
 `;
 
+// How lit the Monolith is (1 awake, 0 dark): windows, slits, beams and the gate light follow it.
+const POWER = { value: 1 };
+
 function concreteMaterial(t, { dark = false, tile = 12 } = {}) {
   const mat = new THREE.MeshStandardMaterial({
     map: dark ? t.concrete_wall_008_diff : t.precast_concrete_wall_diff,
@@ -28,12 +31,13 @@ function concreteMaterial(t, { dark = false, tile = 12 } = {}) {
     shader.uniforms.uTile = { value: tile };
     shader.uniforms.uWindows = { value: dark ? 0 : 1 };
     shader.uniforms.uTimeM = worldUniforms.uTime;
+    shader.uniforms.uPowerM = POWER;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNor;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNor = normalize(mat3(modelMatrix) * objectNormal);');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform float uTile;\nuniform float uWindows;\nuniform float uTimeM;\nvarying vec3 vWPos;\nvarying vec3 vWNor;\n${NOISE}`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.25, 0.7, 1.0) * bLit * 2.2;')
+      .replace('#include <common>', `#include <common>\nuniform float uTile;\nuniform float uWindows;\nuniform float uTimeM;\nuniform float uPowerM;\nvarying vec3 vWPos;\nvarying vec3 vWNor;\n${NOISE}`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(0.25, 0.7, 1.0) * bLit * 2.2 * uPowerM;')
       .replace(
         '#include <map_fragment>',
         `vec3 bn = abs(vWNor);
@@ -185,14 +189,43 @@ export function createMonolith(assets) {
   root.updateMatrixWorld(true);
   const heart = src.getObjectByName('Heart').position.clone().add(root.position);
 
+  const base = {
+    cyan: glows.Glow_Cyan.color.clone(),
+    blue: glows.Glow_Blue.color.clone(),
+    beam: beamMat.uniforms.uColor.value.clone(),
+  };
+  let powerTarget = 1;
+  let gateK = 1; // the gate floodlight, dimmed for scenes at the door
+
   return {
     group: root,
     gate: new THREE.Vector3(GATE.x, floorY, GATE.z),
     heart,
-    // VAEL's eyes breathe; the beams waver.
-    update(t) {
+    // Fade every light but VAEL's eyes toward k.
+    setPower(k) {
+      powerTarget = k;
+    },
+    // The floodlight lights the steps and the water from afar; up close it bleaches anyone in
+    // the doorway, so scenes there turn it down.
+    setGateLight(k) {
+      gateK = k;
+      gateLight.intensity = 900 * POWER.value * gateK;
+    },
+    // VAEL's eyes breathe; the lights follow the power, guttering as they change.
+    update(t, dt = 0.016) {
       const pulse = 0.75 + 0.25 * Math.sin(t * 0.8) * Math.sin(t * 0.31 + 1.3);
-      glows.Glow_Red.color.setRGB(1, 0.29, 0.18).multiplyScalar(14 * pulse);
+      const p0 = POWER.value;
+      if (Math.abs(powerTarget - p0) > 0.001) {
+        const flicker = Math.random() < 0.3 ? Math.random() * 0.4 : 1;
+        POWER.value += (powerTarget - p0) * Math.min(1, dt * 2.2);
+        const p = POWER.value * flicker;
+        glows.Glow_Cyan.color.copy(base.cyan).multiplyScalar(p);
+        glows.Glow_Blue.color.copy(base.blue).multiplyScalar(p);
+        beamMat.uniforms.uColor.value.copy(base.beam).multiplyScalar(p);
+        gateLight.intensity = 900 * p * gateK;
+      }
+      const eyes = 14 * pulse * (2 - POWER.value); // in the dark, the eyes burn brighter
+      glows.Glow_Red.color.setRGB(1, 0.29, 0.18).multiplyScalar(eyes);
       crownLight.intensity = 600 * pulse;
     },
   };
