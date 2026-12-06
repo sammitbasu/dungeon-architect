@@ -1,7 +1,8 @@
 // Player settings stored in the browser. Every access is guarded: storage can be blocked.
 
 const KEY = 'da.settings';
-const DEFAULTS = { music: 0.6, sfx: 0.8, name: '' };
+// quality: null = pick from the hardware (src/engine/quality.js)
+const DEFAULTS = { music: 0.6, sfx: 0.8, name: '', quality: null };
 let cache = null;
 
 export function getSettings() {

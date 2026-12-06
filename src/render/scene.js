@@ -21,13 +21,9 @@ const COLORS = {
 
 const WALL_H = 0.5;
 
-export function createView(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
+// engine: the shared renderer + post-processing chain (src/engine/engine.js).
+export function createView(engine) {
+  const canvas = engine.renderer.domElement;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(COLORS.bg);
@@ -246,9 +242,8 @@ export function createView(canvas) {
   }
 
   function resize() {
-    const w = canvas.clientWidth;
-    const h = canvas.clientHeight;
-    renderer.setSize(w, h, false);
+    const w = canvas.clientWidth || window.innerWidth;
+    const h = canvas.clientHeight || window.innerHeight;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     placeCamera();
@@ -437,8 +432,10 @@ export function createView(canvas) {
     }
   }
 
-  function render() {
-    renderer.render(scene, camera);
+  // Put the dungeon on screen through the shared post-processing chain.
+  function activate() {
+    engine.setStage(scene, camera, { exposure: 1.1, bloomThreshold: 0.62, bloomIntensity: 0.9, aoRadius: 0.6, aoFalloff: 0.4 });
+    resize();
   }
 
   // ---- Effects ----
@@ -512,11 +509,13 @@ export function createView(canvas) {
     };
   }
 
-  window.addEventListener('resize', resize);
+  engine.onResize(() => {
+    if (engine.stage?.scene === scene) resize();
+  });
   return {
     loadLevel,
     sync,
-    render,
+    activate,
     pickTile,
     setHover,
     setZoom,

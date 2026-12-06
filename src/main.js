@@ -11,9 +11,13 @@ import { createEditor } from './ui/editor.js';
 import { sfx, playMusic, unlockAudio, setMusicVolume } from './audio.js';
 import { saveLocalBest } from './net/leaderboard.js';
 import { getSettings, setSetting } from './settings.js';
+import { createEngine } from './engine/engine.js';
+import { detectPreset } from './engine/quality.js';
 
 const canvas = document.querySelector('#game');
-const view = createView(canvas);
+const engine = createEngine(canvas, getSettings().quality || detectPreset());
+const view = createView(engine);
+view.activate();
 
 // ---- Game state ----
 const game = {
@@ -461,7 +465,7 @@ function frame(now) {
       if (sim.phase === 'raid') refreshHover();
     }
   }
-  view.render();
+  engine.render(dt);
   requestAnimationFrame(frame);
 }
 
@@ -485,6 +489,7 @@ if (import.meta.env.DEV) {
       return game.sim;
     },
     view,
+    engine,
     startLevel,
     toMenu,
     tileToScreen: (x, y, h = 0) => view.toScreen(x, y, h),
