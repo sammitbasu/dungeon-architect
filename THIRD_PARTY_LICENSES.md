@@ -55,9 +55,46 @@ SOFTWARE.
 
 ```
 
+## postprocessing (bundled into the game)
+
+```
+Copyright © 2015 Raoul van Rüschen
+
+This software is provided 'as-is', without any express or implied warranty. In
+no event will the authors be held liable for any damages arising from the use of
+this software.
+
+Permission is granted to anyone to use this software for any purpose, including
+commercial applications, and to alter it and redistribute it freely, subject to
+the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not claim
+   that you wrote the original software. If you use this software in a product,
+   an acknowledgment in the product documentation would be appreciated but is
+   not required.
+
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+
+3. This notice may not be removed or altered from any source distribution.
+```
+
+## N8AO (bundled into the game)
+
+N8AO by N8python. Its package.json declares the ISC licence; the LICENSE file shipped in the
+package is the CC0 1.0 Universal public-domain dedication
+(https://creativecommons.org/publicdomain/zero/1.0/legalcode). Either way it may be used,
+modified and redistributed freely.
+
+## Build tools (not bundled)
+
+- gltf-transform (MIT, Copyright (c) 2024 Don McCurdy): compresses the world's GLB files.
+- sharp (Apache 2.0, Lovell Fuller and contributors): converts the Poly Haven textures to WebP.
+- @dimforge/rapier3d-compat (Apache 2.0) is installed for later physics work and is not imported by the game yet.
+
 ## Assets
 
 - Quaternius character models: CC0 1.0 (public domain dedication), except "Animated Wizard": CC BY 3.0. See README > Credits.
-- Poly Haven textures (Medieval Blocks 03, Stone Brick Wall 001): CC0 1.0.
-- Planning image only (`docs/planning/`, not part of the game): rough.js (MIT, Preet Shihn) and the Virgil font (SIL OFL 1.1, Excalidraw), loaded from unpkg.
-- Press Start 2P and Lato fonts: SIL Open Font License 1.1, loaded from Google Fonts (not redistributed in this repo).
+- Poly Haven models, textures and the night sky (the Ashwood, the gorge, the Monolith's concrete, the dungeon floor and walls): CC0 1.0. See README > Credits for the list.
+- Planning image and story sheet only (`docs/planning/`, `docs/storyline.*`, not part of the game): rough.js (MIT, Preet Shihn) and the Virgil font (SIL OFL 1.1, Excalidraw).
+- Cinzel and Cormorant Garamond fonts: SIL Open Font License 1.1, loaded from Google Fonts (not redistributed in this repo).

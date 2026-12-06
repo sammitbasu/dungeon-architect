@@ -60,3 +60,45 @@ the browser (the jam recommends browser builds).
 
 **Next:** drop in 21st dragon's tracks and sound effects, balance pass with real players (the
 trapdoor at a choke point is strong), itch.io page and build upload.
+
+---
+
+## Day 3 · 2026-12-06 · The Monolith
+
+The jam framing is dropped: the game becomes a full dark-fantasy RPG, **Dungeon Architect: The
+Monolith**. Spec: `docs/superpowers/specs/2026-12-06-rpg-revamp-design.md`; plan 1:
+`docs/superpowers/plans/2026-12-06-monolith-foundation-and-prologue.md`.
+
+**Built**
+- **Engine:** one renderer and post chain for every stage: bloom, N8AO ambient occlusion, god rays
+  from the moon, ACES tone mapping, a colour grade, vignette, grain, SMAA. Quality presets
+  (Low to Ultra, Auto picks from the device).
+- **Interface:** a dark RPG look (Cinzel and Cormorant Garamond, gold hairlines on near-black
+  glass, VAEL's red). The game opens on **Enter the World** over the live 3D scene.
+- **Assets:** Poly Haven CC0 photo scans (firs, ferns, grass, rocks, a cliff, forest and concrete
+  textures, a night sky), slimmed in Blender into browser-sized GLBs and WebP textures.
+- **The Monolith:** modelled in Blender from the reference picture: stacked concrete slabs, a
+  tower crown with VAEL's two red eyes, light slits, a glowing gate, beams into the fog.
+- **The world:** the Ashwood (instanced fir forest with LODs and impostor cards, wind, plants,
+  rocks), a ravine down into a flooded gorge with a mirrored river and mist, height fog that
+  glows toward the moon, and the Monolith at the end of the causeway. 55–70 fps on High on an
+  RTX 3050 laptop.
+- **Playing it:** a third-person wanderer with a lantern: walk, sprint on stamina, mouse look,
+  collisions with trees and rocks, and a camera that pulls in against the ground.
+- **The Prologue:** Rook leads you north and waits at each stop; three lore stones add Codex
+  entries; a walking conversation; the abandoned camp and the purse (Mercy or Dread); the reveal
+  at the ridge; the gate, where Rook takes the Lodestone and runs and the floor opens; the
+  binding on black, where VAEL asks your name and you get one question; the Act I card; then
+  the first level inside the Monolith. The story is saved and **Continue** resumes it.
+
+**Fixed while playtesting**
+- White pixels on near-black surfaces (Rook's face, plant edges): the grade's contrast pushed
+  them below zero, which turned into NaN. The grade is now one clamped pass.
+- The opening scene could start twice; a beat you walked around could never fire (Rook would
+  wait forever and the gate would never open). Walked-past beats now still play.
+- Scenes turn the camera to what they are about; the reveal looks over the ravine lip; the gate
+  is framed from just inside the doors, with the floodlight dimmed and the Lodestone moved in
+  front of the block it was buried in.
+
+**Next:** realistic rigged characters from Mixamo (needs a sign-in), then possession combat,
+the Codex and relics, and Acts I–III with their bosses and endings.
