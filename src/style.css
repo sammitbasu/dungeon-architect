@@ -162,7 +162,12 @@ kbd {
 .title .wordmark .w1 { font-size: clamp(42px, 7.4vw, 118px); letter-spacing: 0.08em; text-shadow: 0 4px 40px rgba(0, 0, 0, 0.8); }
 .title .wordmark .w2 { font-size: clamp(14px, 1.3vw, 20px); margin-top: 18px; letter-spacing: 0.7em; padding-left: 0.7em; }
 .title .seam { width: min(420px, 60vw); height: 1px; margin: 26px auto 0; background: linear-gradient(90deg, transparent, var(--cyan), transparent); box-shadow: 0 0 18px var(--cyan-glow); }
-.title .enter { align-self: start; margin-top: 18vh; display: grid; gap: 18px; justify-items: center; }
+.title .enter { align-self: start; margin-top: 18vh; display: grid; gap: 18px; justify-items: center; position: relative; isolation: isolate; }
+/* a dark pool behind the call to action: the gate glows right behind it in the opening shot */
+.title .enter::before {
+  content: ""; position: absolute; inset: -40px -120px -36px; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(3, 4, 6, 0.78), rgba(3, 4, 6, 0.45) 60%, transparent);
+}
 .title .prompt {
   font-family: var(--display); font-size: clamp(15px, 1.25vw, 19px); font-weight: 600; letter-spacing: 0.42em; text-transform: uppercase;
   color: var(--gold-hi); padding-left: 0.42em; background: none; border: 0; cursor: pointer;
@@ -174,8 +179,8 @@ kbd {
 .title .load { width: min(280px, 50vw); height: 1px; background: rgba(201, 162, 90, 0.2); position: relative; overflow: hidden; }
 .title .load i { position: absolute; inset: 0; background: var(--gold); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 0.3s ease-out; }
 .title .load.done { opacity: 0; transition: opacity 0.8s; }
-.title .hint { font-style: italic; color: var(--faint); font-size: 15px; }
-.title .foot { position: absolute; bottom: 22px; left: 0; right: 0; font-size: 14px; color: var(--faint); font-style: italic; }
+.title .hint { font-style: italic; color: var(--muted); font-size: 15px; text-shadow: 0 1px 8px #000; }
+.title .foot { position: absolute; bottom: 22px; left: 0; right: 0; font-size: 14px; color: var(--muted); font-style: italic; text-shadow: 0 1px 8px #000; }
 
 /* ---- HUD ---- */
 .topbar {
