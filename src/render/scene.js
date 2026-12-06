@@ -216,7 +216,7 @@ export function createView(engine) {
     // Treasure chest, with its own label
     chest = makeChest();
     chest.position.set(grid.treasure.x, 0, grid.treasure.y);
-    const goldLabel = makeLabel('YOUR TREASURE', '#ffc247');
+    const goldLabel = makeLabel('Your Treasure', '#e9cf94');
     goldLabel.position.set(0, 1.35, 0);
     chest.add(goldLabel);
     levelGroup.add(chest);
@@ -548,25 +548,34 @@ function texture(file, srgb = false) {
 function makeLabel(text, color) {
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d');
-  const font = '28px "Press Start 2P", monospace';
+  const font = '600 26px Cinzel, serif';
+  const spaced = text.toUpperCase().split('').join(String.fromCharCode(8202)); // hair-space tracking
   ctx.font = font;
-  const w = Math.ceil(ctx.measureText(text).width) + 40;
+  const w = Math.ceil(ctx.measureText(spaced).width) + 64;
   c.width = w;
   c.height = 64;
   const draw = () => {
     ctx.clearRect(0, 0, c.width, c.height);
-    ctx.fillStyle = 'rgba(6, 7, 11, 0.78)';
-    ctx.strokeStyle = color;
+    ctx.fillStyle = 'rgba(8, 9, 12, 0.82)';
+    ctx.fillRect(2, 8, c.width - 4, c.height - 16);
+    ctx.strokeStyle = 'rgba(201, 162, 90, 0.6)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(2.5, 8.5, c.width - 5, c.height - 17);
+    // corner ticks, as on the interface panels
+    ctx.strokeStyle = '#c9a25a';
     ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(2, 2, c.width - 4, c.height - 4, 10);
-    ctx.fill();
-    ctx.stroke();
+    for (const [x, y, dx, dy] of [[2, 8, 1, 1], [c.width - 2, 8, -1, 1], [2, c.height - 8, 1, -1], [c.width - 2, c.height - 8, -1, -1]]) {
+      ctx.beginPath();
+      ctx.moveTo(x, y + dy * 12);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x + dx * 12, y);
+      ctx.stroke();
+    }
     ctx.font = font;
     ctx.fillStyle = color;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, c.width / 2, c.height / 2 + 2);
+    ctx.fillText(spaced, c.width / 2, c.height / 2 + 1);
     tex.needsUpdate = true;
   };
   const tex = new THREE.CanvasTexture(c);
@@ -632,7 +641,7 @@ function makeEntrance(dir) {
 
   const light = new THREE.PointLight(0x3f9bff, 7, 5, 2);
   light.position.y = 0.9;
-  const label = makeLabel('HEROES ENTER', '#5ad1ff');
+  const label = makeLabel('Heroes Enter', '#8fdcea');
   label.position.y = 1.75;
 
   g.add(gate, disc, ...rings, light, label);

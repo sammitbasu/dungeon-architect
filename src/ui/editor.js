@@ -118,8 +118,8 @@ export function createEditor(root, { onPlay, onBack, onInteract }) {
       <div class="ed">
         <header class="ed-head">
           <div>
-            <p class="eyebrow">Custom Dungeon</p>
-            <input class="ed-name" maxlength="24" value="${esc(draft.name)}" aria-label="Dungeon name">
+            <label class="ed-title" for="ed-name">Custom Dungeon · name</label>
+            <input class="ed-name" id="ed-name" maxlength="24" value="${esc(draft.name)}">
           </div>
           <div class="ed-head-actions">
             <select class="ed-load" aria-label="Load a saved dungeon">

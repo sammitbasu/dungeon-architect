@@ -3,8 +3,9 @@
 import { fetchTop, submitScore, cleanName, localBest, MODES } from '../net/leaderboard.js';
 import { getSettings, setSetting } from '../settings.js';
 import { TRAPS, TRAP_ORDER, HEROES, HERO_ORDER, dmgLabel, reloadOf } from '../core/defs.js';
-
-const TRAP_ICONS = { spike: '▲', slime: '●', arrow: '➶', pit: '▦', blade: '✶', decoy: '▣' };
+import { icon, TRAP_ICON } from './icons.js';
+import { menuItems } from './menu.js';
+import { QUALITY_ORDER, QUALITY_PRESETS } from '../engine/quality.js';
 
 // How many hits of a trap a hero takes to die, as shown in the guide.
 function hitsToKill(trap, hero) {
@@ -41,7 +42,7 @@ export function createScreens(root, hooks) {
     row.className = 'actions';
     for (const a of actions) {
       const b = document.createElement('button');
-      b.className = a.primary ? 'btn-primary' : 'btn-ghost';
+      b.className = a.primary ? 'btn-primary slit' : 'btn-ghost';
       b.innerHTML = a.label;
       b.addEventListener('click', () => {
         if (!a.keepOpen) close();
@@ -57,21 +58,18 @@ export function createScreens(root, hooks) {
     card.querySelector('.actions button')?.focus();
   }
 
-  function mainMenu(go) {
-    const best = (m) => localBest(m);
+  // save: { chapter, levelName } or null
+  function mainMenu(go, save = null) {
+    const items = menuItems(save, { endless: localBest('endless') });
     open(
-      `<p class="eyebrow">Pixel Forge MEGA Jam · Roles Reversed</p>
-       <h1>Dungeon<br/>Architect</h1>
-       <p class="lede">You're not the hero clearing the dungeon.<br/>You're the dungeon clearing the hero.</p>
-       <nav class="menu-list">
-         <button class="menu-item primary" data-go="campaign"><span>Campaign</span><small>5 levels · learn every trap and hero</small></button>
-         <button class="menu-item" data-go="endless"><span>Endless</span><small>Survive as many waves as you can${best('endless') ? ` · best ${best('endless').toLocaleString()}` : ''}</small></button>
-         <button class="menu-item" data-go="custom"><span>Custom Dungeon</span><small>Draw your own map, pick the raiders and traps</small></button>
-         <button class="menu-item" data-go="guide"><span>Trap &amp; Hero Guide</span><small>Damage, reload and hits to kill for every trap</small></button>
-         <button class="menu-item" data-go="leaderboard"><span>Leaderboard</span><small>Global top scores</small></button>
-         <button class="menu-item" data-go="settings"><span>Settings</span><small>Volume, name, fullscreen</small></button>
+      `<h1 class="wordmark"><span class="w1">Dungeon Architect</span><span class="w2">The Monolith</span></h1>
+       <p class="lede">You came to conquer the dungeon. The dungeon conquered you.</p>
+       <nav class="menu-list" aria-label="Main menu">
+         ${items
+           .map((i) => `<button class="menu-item slit${i.primary ? ' primary' : ''}" data-go="${i.go}"><span>${i.label}</span><small>${esc(i.hint)}</small></button>`)
+           .join('')}
        </nav>
-       <p class="credits">Music by 21st dragon · Made for the Pixel Forge MEGA Jam</p>`,
+       <p class="credits">Music by 21st dragon</p>`,
       { menu: true }
     );
     card.querySelectorAll('[data-go]').forEach((b) =>
@@ -86,8 +84,8 @@ export function createScreens(root, hooks) {
   async function leaderboard(mode = 'endless', { highlight, onBack } = {}) {
     const render = (body) =>
       open(
-        `<p class="eyebrow">Global leaderboard</p>
-         <h2>Top Dungeons</h2>
+        `<h2>Leaderboard</h2>
+         <p class="sub">The dungeons no one escaped</p>
          <div class="tabs" role="tablist">
            ${Object.entries(MODES)
              .map(([m, label]) => `<button role="tab" class="tab${m === mode ? ' on' : ''}" aria-selected="${m === mode}" data-mode="${m}">${label}</button>`)
@@ -128,8 +126,13 @@ export function createScreens(root, hooks) {
   function settings(onBack) {
     const s = getSettings();
     open(
-      `<p class="eyebrow">Settings</p>
-       <h2>Settings</h2>
+      `<h2>Settings</h2>
+       <div class="field" role="group" aria-labelledby="q-label"><span id="q-label">Graphics quality</span>
+         <div class="seg">
+           <button data-q="" class="${s.quality ? '' : 'on'}" aria-pressed="${!s.quality}">Auto</button>
+           ${QUALITY_ORDER.map((q) => `<button data-q="${q}" class="${s.quality === q ? 'on' : ''}" aria-pressed="${s.quality === q}">${QUALITY_PRESETS[q].label}</button>`).join('')}
+         </div>
+       </div>
        <label class="field"><span>Music volume</span><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-k="music"></label>
        <label class="field"><span>Effects volume</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-k="sfx"></label>
        <label class="field"><span>Leaderboard name</span><input type="text" maxlength="16" value="${esc(s.name)}" data-k="name" placeholder="Your dungeon's name"></label>
@@ -144,6 +147,16 @@ export function createScreens(root, hooks) {
     const name = card.querySelector('input[type=text]');
     name.addEventListener('input', () => setSetting('name', cleanName(name.value)));
     card.querySelector('.fs-toggle').addEventListener('click', hooks.toggleFullscreen);
+    card.querySelectorAll('[data-q]').forEach((b) =>
+      b.addEventListener('click', () => {
+        setSetting('quality', b.dataset.q || null);
+        hooks.onQuality?.(b.dataset.q || null);
+        card.querySelectorAll('[data-q]').forEach((o) => {
+          o.classList.toggle('on', o === b);
+          o.setAttribute('aria-pressed', String(o === b));
+        });
+      })
+    );
     card.appendChild(actionsRow([{ label: 'Back', primary: true, onClick: onBack }]));
   }
 
@@ -151,7 +164,7 @@ export function createScreens(root, hooks) {
     const trapRows = TRAP_ORDER.map((k) => {
       const t = TRAPS[k];
       return `<tr>
-        <td><span class="g-icon icon-${k}">${TRAP_ICONS[k]}</span> <strong>${t.name}</strong></td>
+        <td><span class="g-icon">${icon(TRAP_ICON[k])}</span> <strong>${t.name}</strong></td>
         <td class="num">${t.cost}g</td>
         <td class="num ${t.kills ? 'kill' : ''}"><strong>${dmgLabel(k)}</strong></td>
         <td class="num">${k === 'decoy' ? '–' : reloadOf(k) ? reloadOf(k) + 's' : '–'}</td>
@@ -174,8 +187,8 @@ export function createScreens(root, hooks) {
         <span>${d.ability}</span><br><span class="muted">Tip: ${d.tip}</span></div></li>`;
     }).join('');
     open(
-      `<p class="eyebrow">Know your dungeon</p>
-       <h2>Trap &amp; Hero Guide</h2>
+      `<h2>Codex</h2>
+       <p class="sub">Know your dungeon, and those who come for it</p>
        <div class="guide">
          <h3>Traps</h3>
          <table class="g-table"><thead><tr><th>Trap</th><th class="num">Cost</th><th class="num">Damage</th><th class="num">Reload</th><th>Hits</th><th>Trigger</th></tr></thead>
@@ -197,8 +210,8 @@ export function createScreens(root, hooks) {
     return new Promise((resolve) => {
       const s = getSettings();
       open(
-        `<p class="eyebrow">${esc(title)}</p>
-         <h2>${score.toLocaleString()} points</h2>
+        `<h2>${score.toLocaleString()} points</h2>
+         <p class="sub">${esc(title)}</p>
          <p>${text}</p>
          <label class="field"><span>Name for the leaderboard</span><input type="text" maxlength="16" value="${esc(s.name)}" placeholder="Your dungeon's name" class="name-in"></label>
          <p class="status muted small" aria-live="polite"></p>`

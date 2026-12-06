@@ -3,20 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Dungeon Architect</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2306070b'/%3E%3Cpath d='M3 13V6l5-3 5 3v7h-3V9H6v4z' fill='%235ad1ff'/%3E%3C/svg%3E" />
+    <title>Dungeon Architect: The Monolith</title>
+    <meta name="description" content="A realistic dark-fantasy RPG in your browser. You came to conquer the dungeon. The dungeon conquered you." />
+    <meta name="theme-color" content="#060709" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23060709'/%3E%3Cpath d='M5 14V3h6v11' fill='none' stroke='%23c9a25a'/%3E%3Cpath d='M8 5v6' stroke='%238fdcea'/%3E%3C/svg%3E" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Lato:wght@400;700;900&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap"
       rel="stylesheet"
     />
   </head>
   <body>
     <canvas id="game"></canvas>
     <div id="hud" class="off"></div>
+    <div id="story"></div>
     <div id="screens"></div>
     <div id="editor" class="hidden"></div>
+    <div id="title"></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

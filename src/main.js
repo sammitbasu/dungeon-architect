@@ -8,6 +8,7 @@ import { loadModels } from './render/models.js';
 import { createHud } from './ui/hud.js';
 import { createScreens } from './ui/screens.js';
 import { createEditor } from './ui/editor.js';
+import { createTitle } from './ui/title.js';
 import { sfx, playMusic, unlockAudio, setMusicVolume } from './audio.js';
 import { saveLocalBest } from './net/leaderboard.js';
 import { getSettings, setSetting } from './settings.js';
@@ -90,6 +91,7 @@ const screens = createScreens(document.querySelector('#screens'), {
   toMenu,
   toggleFullscreen,
   onMusicVolume: setMusicVolume,
+  onQuality: (q) => engine.setQuality(q || detectPreset()),
 });
 
 const editor = createEditor(document.querySelector('#editor'), {
@@ -114,7 +116,7 @@ function toMenu() {
   hud.clearFloaters();
   playMusic('music-menu');
   screens.mainMenu((where) => {
-    if (where === 'campaign') {
+    if (where === 'newgame' || where === 'continue') {
       game.campaignScore = 0;
       startLevel('campaign', 0);
     } else if (where === 'endless') startLevel('endless', ENDLESS_LEVEL);
@@ -122,7 +124,7 @@ function toMenu() {
       screens.close();
       editor.open();
     } else if (where === 'leaderboard') screens.leaderboard('endless');
-    else if (where === 'guide') screens.guide(toMenu);
+    else if (where === 'codex') screens.guide(toMenu);
     else if (where === 'settings') screens.settings(toMenu);
   });
 }
@@ -145,15 +147,15 @@ function startLevel(mode, arg) {
   playMusic('music-build');
   game.paused = true;
   const lvl = game.level;
-  const eyebrow =
+  const where =
     mode === 'campaign' ? `Level ${arg + 1} of ${LEVELS.length}` : mode === 'endless' ? 'Endless' : 'Custom Dungeon';
   const meta =
     mode === 'endless'
       ? `Endless waves · starting gold ${lvl.gold}`
       : `${lvl.waves.length} waves · starting gold ${lvl.gold} · raiders: ${[...new Set(lvl.waves.flat())].map((h) => HEROES[h].name).join(', ')}`;
   screens.showCard(
-    `<p class="eyebrow">${eyebrow}</p>
-     <h2>${escapeHtml(lvl.name)}</h2>
+    `<h2>${escapeHtml(lvl.name)}</h2>
+     <p class="sub">${where}</p>
      <p>${escapeHtml(lvl.intro)}</p>
      <p class="muted">${meta}</p>`,
     [{ label: 'Start building', primary: true, onClick: () => (game.paused = false) }]
@@ -174,7 +176,7 @@ function pause() {
   if (!game.mode || screens.isOpen()) return;
   game.paused = true;
   const resume = () => (game.paused = false);
-  screens.showCard(`<p class="eyebrow">Paused</p><h2>${escapeHtml(game.level.name)}</h2>`, [
+  screens.showCard(`<h2>Paused</h2><p class="sub">${escapeHtml(game.level.name)}</p>`, [
     { label: 'Resume', primary: true, onClick: resume },
     { label: 'Restart level', onClick: () => restart() },
     { label: 'Settings', onClick: () => screens.settings(pause) },
@@ -410,8 +412,8 @@ async function onLose() {
           { label: 'Menu', onClick: toMenu },
         ];
   screens.showCard(
-    `<p class="eyebrow">The treasure is gone</p>
-     <h2>A hero got through.</h2>
+    `<h2>A hero got through.</h2>
+     <p class="sub">The treasure is gone</p>
      <p>They walked out with your gold. Rebuild and try again.</p>`,
     actions
   );
@@ -420,7 +422,7 @@ async function onLose() {
 async function onWin() {
   game.paused = true;
   if (game.mode === 'custom') {
-    screens.showCard(`<p class="eyebrow">Custom Dungeon</p><h2>No one gets the gold.</h2><p>Your dungeon held.</p>`, [
+    screens.showCard(`<h2>No one gets the gold.</h2><p class="sub">Custom Dungeon</p><p>Your dungeon held.</p>`, [
       { label: 'Play again', primary: true, onClick: restart },
       { label: 'Edit dungeon', onClick: () => editor.open() },
       { label: 'Menu', onClick: toMenu },
@@ -430,8 +432,8 @@ async function onWin() {
   const last = game.levelIndex === LEVELS.length - 1;
   if (!last) {
     screens.showCard(
-      `<p class="eyebrow">Level cleared · score ${game.campaignScore.toLocaleString()}</p>
-       <h2>No one gets the gold.</h2>
+      `<h2>No one gets the gold.</h2>
+       <p class="sub">Level cleared · score ${game.campaignScore.toLocaleString()}</p>
        <p>Gold you didn't spend counts toward your score. The guild is sending more.</p>`,
       [{ label: 'Next level', primary: true, onClick: () => startLevel('campaign', game.levelIndex + 1) }]
     );
@@ -473,12 +475,19 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
-// ---- Boot ----
+// ---- Boot: the world loads behind the title; entering it opens the menu ----
 showBackdrop();
-toMenu();
 requestAnimationFrame(frame);
+const title = createTitle(document.querySelector('#title'), {
+  onEnter() {
+    onInteract();
+    toMenu();
+  },
+});
+title.setProgress(0.15);
 loadModels(HERO_ORDER).then((types) => {
   if (types.length) console.info(`Loaded character models: ${types.join(', ')}`);
+  title.ready();
 });
 
 // Dev-only handle for playtesting from the console.

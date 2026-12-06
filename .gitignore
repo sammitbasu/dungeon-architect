@@ -29,3 +29,6 @@ dist/
 .vercel
 
 .vercel
+
+# Raw source assets (Poly Haven, Mixamo); slimmed copies live in public/
+assets-src/

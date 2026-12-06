@@ -1,32 +1,31 @@
 // In-game DOM HUD: top bar, trap palette, gates button, floating labels, toasts.
 
 import { TRAPS, TRAP_ORDER, dmgLabel } from '../core/defs.js';
-
-const ICONS = { spike: '▲', slime: '●', arrow: '➶', pit: '▦', blade: '✶', decoy: '▣' };
+import { icon, TRAP_ICON } from './icons.js';
 
 export function createHud(root, handlers) {
   root.innerHTML = `
     <div class="topbar">
-      <div class="level"><span class="lvl-num"></span><span class="lvl-name"></span></div>
-      <div class="wave"></div>
+      <div class="level plate"><span class="lvl-num"></span><span class="lvl-name"></span></div>
+      <div class="wave plate"></div>
       <div class="right">
-        <div class="views glass" role="group" aria-label="Camera view (V)">
+        <div class="views" role="group" aria-label="Camera view (V)">
           <button data-view="top" title="Top-down view (V)">Top</button>
           <button data-view="angled" title="Angled view (V)">Angled</button>
           <button data-view="side" title="Side view through glass (V)">Side</button>
         </div>
-        <div class="score" hidden><span class="score-label">Score</span><span class="score-val"></span></div>
-        <div class="gold"><span class="coin"></span><span class="gold-val"></span></div>
-        <button class="icon-btn guide-btn" title="Trap & hero guide (G)" aria-label="Open the trap and hero guide">?</button>
-        <button class="icon-btn fs-btn" title="Fullscreen (F)" aria-label="Toggle fullscreen">⛶</button>
-        <button class="icon-btn pause-btn" title="Menu (Esc)" aria-label="Pause menu">☰</button>
+        <div class="score plate" hidden><span class="score-label">Score</span><span class="score-val"></span></div>
+        <div class="resource plate" title="Gold">${icon('coin', { label: 'Gold' })}<span class="gold-val"></span></div>
+        <button class="icon-btn guide-btn" title="Codex: traps and heroes (G)" aria-label="Open the codex">${icon('codex')}</button>
+        <button class="icon-btn fs-btn" title="Fullscreen (F)" aria-label="Toggle fullscreen">${icon('fullscreen')}</button>
+        <button class="icon-btn pause-btn" title="Menu (Esc)" aria-label="Pause menu">${icon('menu')}</button>
       </div>
     </div>
     <div class="phase-hint"></div>
     <div class="bottombar">
-      <div class="palette"></div>
-      <div class="trap-info"></div>
-      <button class="gates btn-primary">Open the gates <kbd>Space</kbd></button>
+      <div class="palette" role="toolbar" aria-label="Traps"></div>
+      <div class="trap-info plate"></div>
+      <button class="gates btn-primary slit">${icon('gate')}Open the gates <kbd>Space</kbd></button>
     </div>
     <div class="floaters"></div>
   `;
@@ -41,13 +40,13 @@ export function createHud(root, handlers) {
   const buttons = TRAP_ORDER.map((type, i) => {
     const def = TRAPS[type];
     const b = document.createElement('button');
-    b.className = 'trap-btn';
+    b.className = 'trap-btn slit';
     b.dataset.type = type;
     b.innerHTML = `
       <span class="key">${i + 1}</span>
-      <span class="icon icon-${type}">${ICONS[type]}</span>
+      <span class="icon">${icon(TRAP_ICON[type])}</span>
       <span class="name">${def.name}</span>
-      <span class="meta"><span class="cost">${def.cost}g</span><span class="mode mode-${def.mode}">${def.mode === 'active' ? 'Click' : 'Auto'}</span></span>
+      <span class="meta"><span class="cost">${def.cost}g</span><span class="mode mode-${def.mode}">${def.mode === 'active' ? 'click' : 'auto'}</span></span>
       <span class="dmg${def.kills ? ' kill' : ''}">${dmgLabel(type)}</span>`;
     b.addEventListener('click', () => handlers.select(type));
     b.addEventListener('mouseenter', () => showInfo(type));
@@ -85,10 +84,10 @@ export function createHud(root, handlers) {
     }
     const total = sim.waveCount;
     const idx = Number.isFinite(total) ? Math.min(sim.waveIndex, total - 1) : sim.waveIndex;
-    $('.wave').innerHTML = `Wave <strong>${idx + 1}</strong>${Number.isFinite(total) ? `/${total}` : ''} · ${sim
+    $('.wave').innerHTML = `${icon('wave')}<span>Wave <strong>${idx + 1}</strong>${Number.isFinite(total) ? ` of ${total}` : ''}</span><span class="muted">${sim
       .waveAt(idx)
       .map(cap)
-      .join(' + ')}`;
+      .join(', ')}</span>`;
     $('.gold-val').textContent = sim.gold;
     for (const b of viewButtons) {
       const on = b.dataset.view === ctx.view;
